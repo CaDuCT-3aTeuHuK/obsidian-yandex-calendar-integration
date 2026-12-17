@@ -1,7 +1,7 @@
 'use strict';
 
 class CalendarEventDto {
-    constructor(summary, dateStart, dateEnd, timeStart, timeEnd, description, url) {
+    constructor(summary, dateStart, dateEnd, timeStart, timeEnd, description, url, calendar = '') {
         this.summary = summary;
         this.dateStart = dateStart;
         this.dateEnd = dateEnd;
@@ -9,6 +9,7 @@ class CalendarEventDto {
         this.timeEnd = timeEnd;
         this.description = description;
         this.url = url;
+        this.calendar = calendar;
     }
 
     formatByPatternEvent(pattern) {

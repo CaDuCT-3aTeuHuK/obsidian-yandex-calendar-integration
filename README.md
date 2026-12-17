@@ -2,7 +2,7 @@
 
 > Fork of [obsidian-yandex-calendar-integration](https://github.com/CaDuCT-3aTeuHuK/obsidian-yandex-calendar-integration) by [CaDuCT-3aTeuHuK](https://github.com/CaDuCT-3aTeuHuK), the original author.
 
-An Obsidian plugin that fetches the current day's events from Yandex Calendar and inserts them at
+An Obsidian plugin that fetches the current day's events from all user Yandex calendars and inserts them at
 the cursor in the active daily note, formatted with a configurable template. Runs on desktop and
 mobile; there is no background sync — events are inserted only when you run the command.
 
@@ -19,7 +19,7 @@ Obsidian loads. Runtime dependencies: none beyond the `obsidian` module provided
 src/
   ├─ main.js                    plugin entry: commands, settings, editor insertion
   ├─ daily-note-service.js      asks the core Daily notes plugin for the active note's date
-  ├─ yandex-calendar-client.js  CalDAV REPORT to caldav.yandex.ru, iCalendar parsing
+  ├─ yandex-calendar-client.js  CalDAV discovery (PROPFIND) and REPORT to caldav.yandex.ru, iCalendar parsing
   ├─ calendar-event-dto.js      event model + template formatting
   ├─ settings-tab.js            settings UI
   ├─ secure-settings.js         app password in app.saveLocalStorage
@@ -83,6 +83,7 @@ Placeholders:
 | Placeholder | Meaning |
 |---|---|
 | `${summary}` | event title |
+| `${calendar}` | calendar name |
 | `${timeStart}` | start time (HH:mm) |
 | `${timeEnd}` | end time (HH:mm) |
 | `${dateStart}` | full start date/time |
@@ -113,7 +114,7 @@ or set the timezone first.
 
 ## Known limitations
 
-- Only the default calendar (`events-default`) is queried.
+- System read-only calendars (holidays, birthdays) are skipped — only user calendars are fetched.
 - The insert command never updates a previously inserted block — use the refresh command
   (`Ctrl/Cmd+Shift+E`) to replace it in place.
 
@@ -122,7 +123,7 @@ or set the timezone first.
 - The app password is stored via Obsidian's `app.saveLocalStorage`; the plugin never writes it to a
   file.
 - All requests go over HTTPS with Basic auth.
-- The plugin only reads the single Yandex calendar.
+- The plugin only reads user calendars via CalDAV.
 
 ## Troubleshooting
 
