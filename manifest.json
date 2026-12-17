@@ -1,6 +1,6 @@
 {
-	"id": "yandex-calendar-integration",
-	"name": "Yandex Calendar Integration",
+	"id": "yandex-calendar-integration-remastered",
+	"name": "Yandex Calendar Integration Remastered",
 	"version": "0.0.1",
 	"minAppVersion": "1.8.0",
 	"description": "Plugin for integrating daily notes with Yandex Calendar.",

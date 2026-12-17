@@ -4,8 +4,8 @@
     "private": true,
     "scripts": {
         "test": "TZ=Europe/Moscow node --test \"tests/**/*.test.js\"",
-        "build": "esbuild src/main.js --bundle --external:obsidian --format=cjs --outfile=main.js",
-        "dev": "esbuild src/main.js --bundle --external:obsidian --format=cjs --outfile=main.js --watch",
+        "build": "esbuild src/main.js --bundle --external:obsidian --format=cjs --minify --legal-comments=none --outfile=dst/main.js && cp manifest.json dst/",
+        "dev": "esbuild src/main.js --bundle --external:obsidian --format=cjs --minify --legal-comments=none --outfile=dst/main.js --watch",
         "setup": "npm ci --include=dev"
     },
     "devDependencies": {

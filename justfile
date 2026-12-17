@@ -5,12 +5,13 @@ default:
 install:
     npm run setup
 
-# Build the plugin bundle into main.js
+# Build the minified bundle and copy manifest.json into dst/
 build:
     npm run build
 
-# Rebuild on file change during development
+# Rebuild dst/main.js on file change during development
 dev:
+    cp manifest.json dst/
     npm run dev
 
 # Run the node:test suite against src/

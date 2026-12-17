@@ -133,7 +133,7 @@ function createPlugin({ activeFile = null, dailyNotes = null } = {}) {
         loadLocalStorage: async (key) => storage.has(key) ? storage.get(key) : null
     };
 
-    return new YandexCalendarIntegrationPlugin(app, { id: 'yandex-calendar-integration' });
+    return new YandexCalendarIntegrationPlugin(app, { id: 'yandex-calendar-integration-remastered' });
 }
 
 function dailyNotesWith(format, notes) {

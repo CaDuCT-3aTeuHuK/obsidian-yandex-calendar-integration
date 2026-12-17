@@ -1,4 +1,4 @@
-# Yandex Calendar Integration
+# Yandex Calendar Integration Remastered
 
 An Obsidian plugin that fetches the current day's events from Yandex Calendar and inserts them at
 the cursor in the active daily note, formatted with a configurable template. Runs on desktop and
@@ -10,7 +10,7 @@ has no folder/format settings of its own.
 
 ## Architecture
 
-Source lives in `src/` as CommonJS modules; `main.js` in the repo root is the esbuild bundle that
+Source lives in `src/` as CommonJS modules; `dst/main.js` is the esbuild bundle that
 Obsidian loads. Runtime dependencies: none beyond the `obsidian` module provided by the app.
 
 ```
@@ -23,26 +23,6 @@ src/
   ├─ secure-settings.js         app password in app.saveLocalStorage
   └─ ui-text.js                 all user-facing strings (labels, notices, command names)
 ```
-
-- `src/main.js` — `YandexCalendarIntegrationPlugin` and `DEFAULT_SETTINGS`.
-- `src/daily-note-service.js` — `DailyNoteService`: calls `getAllDailyNotes()` on the core plugin's
-  instance, matches the active file by path, and parses the matched date key with
-  `window.moment(key, format, true)` in strict mode.
-- `src/yandex-calendar-client.js` — `YandexCalendarClient`: builds a CalDAV `calendar-query` XML
-  body, sends a `REPORT` request to `https://caldav.yandex.ru/calendars/<email>/events-default`
-  with Basic auth, and parses the returned iCalendar data into `CalendarEventDto`s. Only the
-  default calendar is queried.
-- `src/calendar-event-dto.js` — `CalendarEventDto`: event fields + template formatting.
-- `src/settings-tab.js` — `YandexCalendarIntegrationSettingTab`.
-- `src/secure-settings.js` — `SecureSettings`: app password in `app.saveLocalStorage`.
-- `src/ui-text.js` — `UI_TEXT`: all user-facing strings (labels, notices, command names).
-- `main.js` — generated esbuild bundle (do not edit; rebuild with `npm run build`).
-- `manifest.json` — plugin metadata (`minAppVersion: 1.8.0`); no `main` field, so Obsidian defaults
-  to `main.js`.
-- `package.json` — `build`/`dev`/`test` scripts, esbuild as the only dev dependency.
-- `tests/main.test.js` — the `node:test` suite, run against `src/` directly (no build needed); stubs
-  the `obsidian` module and browser globals (see Testing).
-- `docs/imgs/` — screenshots.
 
 ## Prerequisites
 
@@ -62,7 +42,7 @@ npm install
 npm run build
 ```
 
-Bundles `src/` into the root `main.js` (CommonJS, `obsidian` external). `npm run dev` rebuilds on
+Bundles `src/` into `dst/main.js` (CommonJS, `obsidian` external, minified). `npm run dev` rebuilds on
 change during development.
 
 All common tasks are also available as `just` recipes:
@@ -70,17 +50,39 @@ All common tasks are also available as `just` recipes:
 | Command | What it does |
 |---|---|
 | `just install` | Install dependencies, including devDependencies even with `NODE_ENV=production` |
-| `just build` | Bundle `src/` into the root `main.js` |
-| `just dev` | Rebuild `main.js` on change during development |
+| `just build` | Bundle `src/` into `dst/main.js` |
+| `just dev` | Rebuild `dst/main.js` on change during development |
 | `just test` | Run the `node:test` suite against `src/`, no build needed |
 | `just check` | Syntax-check all `src/` modules |
 
 ## Installation
 
 From the Community plugins catalog (Settings → Community plugins → Browse → "Yandex Calendar
-Integration"), or manually: download the release archive, unzip it into
-`<vault>/.obsidian/plugins/obsidian-yandex-calendar-integration/`, restart Obsidian and enable the
+Integration Remastered"), or manually: download the release archive, unzip it into
+`<vault>/.obsidian/plugins/yandex-calendar-integration-remastered/`, restart Obsidian and enable the
 plugin.
+
+## Install from source into any vault
+
+1. Build the bundle; the build also copies `manifest.json` into `dst/`:
+
+   ```sh
+   npm install
+   npm run build
+   ```
+
+   Output: `dst/main.js` (minified bundle) and `dst/manifest.json` (copied from the repo root).
+
+2. Copy both files into the vault's plugins folder — the folder name must match the id in
+   `manifest.json`:
+
+   ```sh
+   mkdir -p "<vault>/.obsidian/plugins/yandex-calendar-integration-remastered"
+   cp dst/* "<vault>/.obsidian/plugins/yandex-calendar-integration-remastered/"
+   ```
+
+3. Restart Obsidian and enable **Yandex Calendar Integration Remastered** in Settings →
+   Community plugins.
 
 ## Usage
 
@@ -88,10 +90,10 @@ plugin.
    press **Save Password** (stored via Obsidian's `app.saveLocalStorage`), adjust the **Event task
    pattern** if needed.
 2. Open a daily note and put the cursor where the events should go.
-3. Run the command **"Yandex Calendar Integration: Insert event from Yandex Calendar at cursor
+3. Run the command **"Yandex Calendar Integration Remastered: Insert event from Yandex Calendar at cursor
    position"** from the command palette (`Ctrl/Cmd+P`), or bind it to a hotkey.
 
-To update the block later, run **"Yandex Calendar Integration: Refresh events from Yandex
+To update the block later, run **"Yandex Calendar Integration Remastered: Refresh events from Yandex
 Calendar"** (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces the
 existing ```yandex-calendar block in the active note, or inserts a new one if none exists.
 
