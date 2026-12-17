@@ -5,9 +5,10 @@ const DailyNoteService = require('./daily-note-service');
 const YandexCalendarClient = require('./yandex-calendar-client');
 const YandexCalendarIntegrationSettingTab = require('./settings-tab');
 const SecureSettings = require('./secure-settings');
+const UI_TEXT = require('./ui-text');
 
 const DEFAULT_SETTINGS = {
-    pattern: "- [ ] ${timeStart} - ${timeEnd}: ${summary}\n\tОписание: ${description}\n\tСсылка на событие: ${url}",
+    pattern: "- [ ] ${timeStart} - ${timeEnd}: ${summary}\n\tDescription: ${description}\n\tEvent link: ${url}",
     email: ''
 }
 
@@ -32,14 +33,14 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             this.registerCommands();
         } catch (error) {
             console.error('Failed to initialize plugin:', error);
-            new Notice('Failed to initialize Yandex Calendar plugin');
+            new Notice(UI_TEXT.notices.pluginInitFailed);
         }
     }
 
     registerCommands() {
         this.addCommand({
             id: 'insert-event-from-yandex-calendar-at-cursor',
-            name: 'Вставить событие из Яндекс Календаря в позицию курсора',
+            name: UI_TEXT.commands.insertEvent,
             editorCallback: (editor) => {
                 this.insertEvent(editor);
             }
@@ -47,7 +48,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
 
         this.addCommand({
             id: 'refresh-events-from-yandex-calendar',
-            name: 'Обновить события из Яндекс Календаря',
+            name: UI_TEXT.commands.refreshEvents,
             hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'E' }],
             editorCallback: (editor) => {
                 this.refreshEvents(editor);
@@ -75,7 +76,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             editor.replaceRange(block, cursor);
         } catch (error) {
             console.error('Failed to insert event:', error);
-            new Notice('Failed to insert event from Yandex Calendar');
+            new Notice(UI_TEXT.notices.insertFailed);
         }
     }
 
@@ -90,7 +91,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             this.replaceCalendarBlock(editor, block);
         } catch (error) {
             console.error('Failed to refresh events:', error);
-            new Notice('Failed to refresh events from Yandex Calendar');
+            new Notice(UI_TEXT.notices.refreshFailed);
         }
     }
 
@@ -102,7 +103,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         const events = await this.getEvents();
 
         if (events.length === 0) {
-            new Notice('Нет событий на сегодня');
+            new Notice(UI_TEXT.notices.noEventsToday);
             return null;
         }
 
@@ -130,7 +131,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
 
     validateSecurityRequirements() {
         if (!this.secureSettings.hasStoredPassword()) {
-            new Notice('No password stored. Please save a password first.');
+            new Notice(UI_TEXT.notices.noPasswordStored);
             return false;
         }
         return true;
@@ -148,7 +149,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             const password = await this.getStoredPassword();
 
             if (!email || !password) {
-                new Notice('Email or password not configured');
+                new Notice(UI_TEXT.notices.credentialsNotConfigured);
                 return [];
             }
 

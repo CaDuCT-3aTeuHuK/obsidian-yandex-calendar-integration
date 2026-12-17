@@ -20,7 +20,8 @@ src/
   ├─ yandex-calendar-client.js  CalDAV REPORT to caldav.yandex.ru, iCalendar parsing
   ├─ calendar-event-dto.js      event model + template formatting
   ├─ settings-tab.js            settings UI
-  └─ secure-settings.js         app password in app.saveLocalStorage
+  ├─ secure-settings.js         app password in app.saveLocalStorage
+  └─ ui-text.js                 all user-facing strings (labels, notices, command names)
 ```
 
 - `src/main.js` — `YandexCalendarIntegrationPlugin` and `DEFAULT_SETTINGS`.
@@ -34,6 +35,7 @@ src/
 - `src/calendar-event-dto.js` — `CalendarEventDto`: event fields + template formatting.
 - `src/settings-tab.js` — `YandexCalendarIntegrationSettingTab`.
 - `src/secure-settings.js` — `SecureSettings`: app password in `app.saveLocalStorage`.
+- `src/ui-text.js` — `UI_TEXT`: all user-facing strings (labels, notices, command names).
 - `main.js` — generated esbuild bundle (do not edit; rebuild with `npm run build`).
 - `manifest.json` — plugin metadata (`minAppVersion: 1.8.0`); no `main` field, so Obsidian defaults
   to `main.js`.
@@ -86,11 +88,11 @@ plugin.
    press **Save Password** (stored via Obsidian's `app.saveLocalStorage`), adjust the **Event task
    pattern** if needed.
 2. Open a daily note and put the cursor where the events should go.
-3. Run the command **"Yandex Calendar Integration: Вставить событие из Яндекс Календаря в позицию
-   курсора"** from the command palette (`Ctrl/Cmd+P`), or bind it to a hotkey.
+3. Run the command **"Yandex Calendar Integration: Insert event from Yandex Calendar at cursor
+   position"** from the command palette (`Ctrl/Cmd+P`), or bind it to a hotkey.
 
-To update the block later, run **"Yandex Calendar Integration: Обновить события из Яндекс
-Календаря"** (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces the
+To update the block later, run **"Yandex Calendar Integration: Refresh events from Yandex
+Calendar"** (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces the
 existing ```yandex-calendar block in the active note, or inserts a new one if none exists.
 
 The day's events are fetched, sorted by start time, formatted with the pattern and inserted at the
@@ -99,8 +101,8 @@ cursor, wrapped in a fenced code block so the plugin can find its own block late
 ````text
 ```yandex-calendar
 - [ ] 10:00 - 11:00: Team sync
-	Описание: ...
-	Ссылка на событие: ...
+	Description: ...
+	Event link: ...
 ```
 ````
 
@@ -125,8 +127,8 @@ Default pattern:
 
 ```text
 - [ ] ${timeStart} - ${timeEnd}: ${summary}
-	Описание: ${description}
-	Ссылка на событие: ${url}
+	Description: ${description}
+	Event link: ${url}
 ```
 
 ![Example of events inserted with the default pattern](<docs/imgs/Pasted image 20251125023331.png>)

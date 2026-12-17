@@ -1,5 +1,7 @@
 'use strict';
 
+const UI_TEXT = require('./ui-text');
+
 class DailyNoteService {
     constructor(app) {
         this.app = app;
@@ -10,12 +12,12 @@ class DailyNoteService {
         const dailyNotes = this.getDailyNotesPlugin();
 
         if (!dailyNotes) {
-            new Notice('Плагин Daily Notes не найден');
+            new Notice(UI_TEXT.notices.dailyNotesPluginNotFound);
             return null;
         }
 
         if (!activeFile) {
-            new Notice('Нет активной заметки');
+            new Notice(UI_TEXT.notices.noActiveNote);
             return null;
         }
 
@@ -23,7 +25,7 @@ class DailyNoteService {
             .find(([, file]) => file.path === activeFile.path);
 
         if (!entry) {
-            new Notice('Это не ежедневная заметка');
+            new Notice(UI_TEXT.notices.notADailyNote);
             return null;
         }
 
@@ -31,11 +33,11 @@ class DailyNoteService {
         const parsed = window.moment(dateString, dailyNotes.getFormat(), true);
 
         if (!parsed.isValid()) {
-            new Notice('Не удалось определить дату заметки');
+            new Notice(UI_TEXT.notices.noteDateUnknown);
             return null;
         }
 
-        new Notice(`Дата заметки: ${parsed.toDate().toLocaleDateString('ru-RU')}`);
+        new Notice(UI_TEXT.notices.noteDate(parsed.toDate().toLocaleDateString('en-US')));
         return parsed.toDate();
     }
 

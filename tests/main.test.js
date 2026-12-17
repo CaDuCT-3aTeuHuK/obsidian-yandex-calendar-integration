@@ -324,7 +324,7 @@ test('DailyNoteService returns date when active file is in core daily notes', as
     assert.equal(date.getFullYear(), 2025);
     assert.equal(date.getMonth(), 0);
     assert.equal(date.getDate(), 1);
-    assert.deepEqual(notices, ['Дата заметки: 01.01.2025']);
+    assert.deepEqual(notices, ['Note date: 1/1/2025']);
 });
 
 test('DailyNoteService rejects file outside the daily notes folder', async () => {
@@ -335,7 +335,7 @@ test('DailyNoteService rejects file outside the daily notes folder', async () =>
     await plugin.initializePlugin();
 
     assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
-    assert.deepEqual(notices, ['Это не ежедневная заметка']);
+    assert.deepEqual(notices, ['This is not a daily note']);
 });
 
 test('DailyNoteService rejects file unknown to the core plugin', async () => {
@@ -346,7 +346,7 @@ test('DailyNoteService rejects file unknown to the core plugin', async () => {
     await plugin.initializePlugin();
 
     assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
-    assert.deepEqual(notices, ['Это не ежедневная заметка']);
+    assert.deepEqual(notices, ['This is not a daily note']);
 });
 
 test('DailyNoteService accepts single-digit M/D core format', async () => {
@@ -385,7 +385,7 @@ test('DailyNoteService notifies when core date string fails to parse', async () 
     await plugin.initializePlugin();
 
     assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
-    assert.deepEqual(notices, ['Не удалось определить дату заметки']);
+    assert.deepEqual(notices, ['Could not determine the note date']);
 });
 
 test('DailyNoteService notifies when Daily Notes plugin is missing', async () => {
@@ -395,7 +395,7 @@ test('DailyNoteService notifies when Daily Notes plugin is missing', async () =>
     await plugin.initializePlugin();
 
     assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
-    assert.deepEqual(notices, ['Плагин Daily Notes не найден']);
+    assert.deepEqual(notices, ['Daily Notes plugin not found']);
 });
 
 test('DailyNoteService notifies when no file is active', async () => {
@@ -405,7 +405,7 @@ test('DailyNoteService notifies when no file is active', async () => {
     await plugin.initializePlugin();
 
     assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
-    assert.deepEqual(notices, ['Нет активной заметки']);
+    assert.deepEqual(notices, ['No active note']);
 });
 
 test('initializePlugin wires services and loads default settings', async () => {

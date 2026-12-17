@@ -1,6 +1,7 @@
 'use strict';
 
 const CalendarEventDto = require('./calendar-event-dto');
+const UI_TEXT = require('./ui-text');
 
 class YandexCalendarClient {
     async fetchEvents(email, password, date) {
@@ -25,11 +26,11 @@ class YandexCalendarClient {
                 body
             });
 
-            new Notice('Яндекс Календарь успешно вернул события');
+            new Notice(UI_TEXT.notices.requestSuccess);
             return response.text;
         } catch (error) {
-            console.error('Запрос к Яндекс Календарю завершился ошибкой: ', error);
-            new Notice('Запрос к Яндекс Календарю завершился ошибкой: ' + error.message);
+            console.error('Yandex Calendar request failed: ', error);
+            new Notice(UI_TEXT.notices.requestFailed(error.message));
             throw error;
         }
     }

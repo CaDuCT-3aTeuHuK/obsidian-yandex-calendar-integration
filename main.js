@@ -8,10 +8,57 @@ var __commonJS = (cb, mod) => function __require() {
   }
 };
 
+// src/ui-text.js
+var require_ui_text = __commonJS({
+  "src/ui-text.js"(exports2, module2) {
+    "use strict";
+    var UI_TEXT2 = {
+      commands: {
+        insertEvent: "Insert event from Yandex Calendar at cursor position",
+        refreshEvents: "Refresh events from Yandex Calendar"
+      },
+      notices: {
+        pluginInitFailed: "Failed to initialize Yandex Calendar plugin",
+        noPasswordStored: "No password stored. Please save a password first.",
+        credentialsNotConfigured: "Email or password not configured",
+        insertFailed: "Failed to insert event from Yandex Calendar",
+        refreshFailed: "Failed to refresh events from Yandex Calendar",
+        noEventsToday: "No events for today",
+        dailyNotesPluginNotFound: "Daily Notes plugin not found",
+        noActiveNote: "No active note",
+        notADailyNote: "This is not a daily note",
+        noteDateUnknown: "Could not determine the note date",
+        requestSuccess: "Yandex Calendar returned events successfully",
+        passwordEmpty: "Please enter a password",
+        passwordSaved: "Password saved securely!",
+        passwordCleared: "Password cleared",
+        noteDate: (dateString) => `Note date: ${dateString}`,
+        requestFailed: (message) => `Yandex Calendar request failed: ${message}`
+      },
+      settings: {
+        emailName: "Email",
+        emailDesc: "Enter the email address that is used for scheduling in the calendar",
+        emailPlaceholder: "Enter your email",
+        passwordIntro: "Enter your Yandex Calendar ",
+        appPasswordLink: "app password",
+        passwordName: "Password",
+        passwordPlaceholder: "Enter password",
+        savePassword: "Save Password",
+        clearPassword: "Clear Password",
+        patternName: "Event task pattern",
+        patternDesc: "Enter a pattern for the event task",
+        patternPlaceholder: "Enter pattern"
+      }
+    };
+    module2.exports = UI_TEXT2;
+  }
+});
+
 // src/daily-note-service.js
 var require_daily_note_service = __commonJS({
   "src/daily-note-service.js"(exports2, module2) {
     "use strict";
+    var UI_TEXT2 = require_ui_text();
     var DailyNoteService2 = class {
       constructor(app) {
         this.app = app;
@@ -20,25 +67,25 @@ var require_daily_note_service = __commonJS({
         const activeFile = this.app.workspace.getActiveFile();
         const dailyNotes = this.getDailyNotesPlugin();
         if (!dailyNotes) {
-          new Notice("\u041F\u043B\u0430\u0433\u0438\u043D Daily Notes \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D");
+          new Notice(UI_TEXT2.notices.dailyNotesPluginNotFound);
           return null;
         }
         if (!activeFile) {
-          new Notice("\u041D\u0435\u0442 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0439 \u0437\u0430\u043C\u0435\u0442\u043A\u0438");
+          new Notice(UI_TEXT2.notices.noActiveNote);
           return null;
         }
         const entry = Object.entries(dailyNotes.getAllDailyNotes()).find(([, file]) => file.path === activeFile.path);
         if (!entry) {
-          new Notice("\u042D\u0442\u043E \u043D\u0435 \u0435\u0436\u0435\u0434\u043D\u0435\u0432\u043D\u0430\u044F \u0437\u0430\u043C\u0435\u0442\u043A\u0430");
+          new Notice(UI_TEXT2.notices.notADailyNote);
           return null;
         }
         const [dateString] = entry;
         const parsed = window.moment(dateString, dailyNotes.getFormat(), true);
         if (!parsed.isValid()) {
-          new Notice("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u043F\u0440\u0435\u0434\u0435\u043B\u0438\u0442\u044C \u0434\u0430\u0442\u0443 \u0437\u0430\u043C\u0435\u0442\u043A\u0438");
+          new Notice(UI_TEXT2.notices.noteDateUnknown);
           return null;
         }
-        new Notice(`\u0414\u0430\u0442\u0430 \u0437\u0430\u043C\u0435\u0442\u043A\u0438: ${parsed.toDate().toLocaleDateString("ru-RU")}`);
+        new Notice(UI_TEXT2.notices.noteDate(parsed.toDate().toLocaleDateString("en-US")));
         return parsed.toDate();
       }
       getDailyNotesPlugin() {
@@ -78,6 +125,7 @@ var require_yandex_calendar_client = __commonJS({
   "src/yandex-calendar-client.js"(exports2, module2) {
     "use strict";
     var CalendarEventDto = require_calendar_event_dto();
+    var UI_TEXT2 = require_ui_text();
     var YandexCalendarClient2 = class {
       async fetchEvents(email, password, date) {
         const { start, end } = this.buildDateRange(date);
@@ -99,11 +147,11 @@ var require_yandex_calendar_client = __commonJS({
             },
             body
           });
-          new Notice("\u042F\u043D\u0434\u0435\u043A\u0441 \u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C \u0443\u0441\u043F\u0435\u0448\u043D\u043E \u0432\u0435\u0440\u043D\u0443\u043B \u0441\u043E\u0431\u044B\u0442\u0438\u044F");
+          new Notice(UI_TEXT2.notices.requestSuccess);
           return response.text;
         } catch (error) {
-          console.error("\u0417\u0430\u043F\u0440\u043E\u0441 \u043A \u042F\u043D\u0434\u0435\u043A\u0441 \u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044E \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043B\u0441\u044F \u043E\u0448\u0438\u0431\u043A\u043E\u0439: ", error);
-          new Notice("\u0417\u0430\u043F\u0440\u043E\u0441 \u043A \u042F\u043D\u0434\u0435\u043A\u0441 \u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044E \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043B\u0441\u044F \u043E\u0448\u0438\u0431\u043A\u043E\u0439: " + error.message);
+          console.error("Yandex Calendar request failed: ", error);
+          new Notice(UI_TEXT2.notices.requestFailed(error.message));
           throw error;
         }
       }
@@ -222,6 +270,7 @@ var require_settings_tab = __commonJS({
   "src/settings-tab.js"(exports2, module2) {
     "use strict";
     var obsidian2 = require("obsidian");
+    var UI_TEXT2 = require_ui_text();
     var YandexCalendarIntegrationSettingTab2 = class extends obsidian2.PluginSettingTab {
       constructor(app, plugin) {
         super(app, plugin);
@@ -235,8 +284,8 @@ var require_settings_tab = __commonJS({
         this.renderPatternSetting(containerEl);
       }
       renderEmailSetting(containerEl) {
-        new obsidian2.Setting(containerEl).setName("Email").setDesc("Enter the email address that is used for scheduling in the calendar").addText(
-          (text) => text.setPlaceholder("Enter your email").setValue(this.plugin.settings.email).onChange(async (value) => {
+        new obsidian2.Setting(containerEl).setName(UI_TEXT2.settings.emailName).setDesc(UI_TEXT2.settings.emailDesc).addText(
+          (text) => text.setPlaceholder(UI_TEXT2.settings.emailPlaceholder).setValue(this.plugin.settings.email).onChange(async (value) => {
             this.plugin.settings.email = value;
             await this.plugin.saveSettings();
           })
@@ -244,35 +293,35 @@ var require_settings_tab = __commonJS({
       }
       renderPasswordInput(containerEl) {
         const linkContainer = containerEl.createDiv();
-        linkContainer.appendText("Enter your Yandex Calendar ");
+        linkContainer.appendText(UI_TEXT2.settings.passwordIntro);
         const linkElement = document.createElement("a");
         linkElement.href = "https://id.yandex.ru/security/app-passwords";
-        linkElement.textContent = "app password";
+        linkElement.textContent = UI_TEXT2.settings.appPasswordLink;
         linkContainer.appendChild(linkElement);
         let password = "";
-        new obsidian2.Setting(containerEl).setName("Password").setDesc(linkContainer).addText(
-          (text) => text.setPlaceholder("Enter password").setValue("").onChange((value) => password = value)
+        new obsidian2.Setting(containerEl).setName(UI_TEXT2.settings.passwordName).setDesc(linkContainer).addText(
+          (text) => text.setPlaceholder(UI_TEXT2.settings.passwordPlaceholder).setValue("").onChange((value) => password = value)
         ).addButton(
-          (button) => button.setButtonText("Save Password").setCta().onClick(async () => {
+          (button) => button.setButtonText(UI_TEXT2.settings.savePassword).setCta().onClick(async () => {
             if (!password) {
-              new Notice("Please enter a password");
+              new Notice(UI_TEXT2.notices.passwordEmpty);
               return;
             }
             await this.plugin.secureSettings.savePassword(password);
-            new Notice("Password saved securely!");
+            new Notice(UI_TEXT2.notices.passwordSaved);
             this.display();
           })
         ).addButton(
-          (button) => button.setButtonText("Clear Password").setCta().onClick(async () => {
+          (button) => button.setButtonText(UI_TEXT2.settings.clearPassword).setCta().onClick(async () => {
             this.plugin.secureSettings.clearPassword();
-            new Notice("Password cleared");
+            new Notice(UI_TEXT2.notices.passwordCleared);
             this.display();
           })
         );
       }
       renderPatternSetting(containerEl) {
-        new obsidian2.Setting(containerEl).setName("Event task pattern").setDesc("Enter a pattern for the event task").addText(
-          (text) => text.setPlaceholder("Enter pattern").setValue(this.plugin.settings.pattern).onChange(async (value) => {
+        new obsidian2.Setting(containerEl).setName(UI_TEXT2.settings.patternName).setDesc(UI_TEXT2.settings.patternDesc).addText(
+          (text) => text.setPlaceholder(UI_TEXT2.settings.patternPlaceholder).setValue(this.plugin.settings.pattern).onChange(async (value) => {
             this.plugin.settings.pattern = value;
             await this.plugin.saveSettings();
           })
@@ -337,8 +386,9 @@ var DailyNoteService = require_daily_note_service();
 var YandexCalendarClient = require_yandex_calendar_client();
 var YandexCalendarIntegrationSettingTab = require_settings_tab();
 var SecureSettings = require_secure_settings();
+var UI_TEXT = require_ui_text();
 var DEFAULT_SETTINGS = {
-  pattern: "- [ ] ${timeStart} - ${timeEnd}: ${summary}\n	\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435: ${description}\n	\u0421\u0441\u044B\u043B\u043A\u0430 \u043D\u0430 \u0441\u043E\u0431\u044B\u0442\u0438\u0435: ${url}",
+  pattern: "- [ ] ${timeStart} - ${timeEnd}: ${summary}\n	Description: ${description}\n	Event link: ${url}",
   email: ""
 };
 var YandexCalendarIntegrationPlugin = class extends obsidian.Plugin {
@@ -360,20 +410,20 @@ var YandexCalendarIntegrationPlugin = class extends obsidian.Plugin {
       this.registerCommands();
     } catch (error) {
       console.error("Failed to initialize plugin:", error);
-      new Notice("Failed to initialize Yandex Calendar plugin");
+      new Notice(UI_TEXT.notices.pluginInitFailed);
     }
   }
   registerCommands() {
     this.addCommand({
       id: "insert-event-from-yandex-calendar-at-cursor",
-      name: "\u0412\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0441\u043E\u0431\u044B\u0442\u0438\u0435 \u0438\u0437 \u042F\u043D\u0434\u0435\u043A\u0441 \u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044F \u0432 \u043F\u043E\u0437\u0438\u0446\u0438\u044E \u043A\u0443\u0440\u0441\u043E\u0440\u0430",
+      name: UI_TEXT.commands.insertEvent,
       editorCallback: (editor) => {
         this.insertEvent(editor);
       }
     });
     this.addCommand({
       id: "refresh-events-from-yandex-calendar",
-      name: "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0441\u043E\u0431\u044B\u0442\u0438\u044F \u0438\u0437 \u042F\u043D\u0434\u0435\u043A\u0441 \u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044F",
+      name: UI_TEXT.commands.refreshEvents,
       hotkeys: [{ modifiers: ["Mod", "Shift"], key: "E" }],
       editorCallback: (editor) => {
         this.refreshEvents(editor);
@@ -396,7 +446,7 @@ var YandexCalendarIntegrationPlugin = class extends obsidian.Plugin {
       editor.replaceRange(block, cursor);
     } catch (error) {
       console.error("Failed to insert event:", error);
-      new Notice("Failed to insert event from Yandex Calendar");
+      new Notice(UI_TEXT.notices.insertFailed);
     }
   }
   async refreshEvents(editor) {
@@ -408,7 +458,7 @@ var YandexCalendarIntegrationPlugin = class extends obsidian.Plugin {
       this.replaceCalendarBlock(editor, block);
     } catch (error) {
       console.error("Failed to refresh events:", error);
-      new Notice("Failed to refresh events from Yandex Calendar");
+      new Notice(UI_TEXT.notices.refreshFailed);
     }
   }
   async buildCalendarBlock() {
@@ -417,7 +467,7 @@ var YandexCalendarIntegrationPlugin = class extends obsidian.Plugin {
     }
     const events = await this.getEvents();
     if (events.length === 0) {
-      new Notice("\u041D\u0435\u0442 \u0441\u043E\u0431\u044B\u0442\u0438\u0439 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F");
+      new Notice(UI_TEXT.notices.noEventsToday);
       return null;
     }
     const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
@@ -441,7 +491,7 @@ ${this.formatEventsByPattern(events, pattern)}\`\`\`
   }
   validateSecurityRequirements() {
     if (!this.secureSettings.hasStoredPassword()) {
-      new Notice("No password stored. Please save a password first.");
+      new Notice(UI_TEXT.notices.noPasswordStored);
       return false;
     }
     return true;
@@ -454,7 +504,7 @@ ${this.formatEventsByPattern(events, pattern)}\`\`\`
       const email = this.settings.email;
       const password = await this.getStoredPassword();
       if (!email || !password) {
-        new Notice("Email or password not configured");
+        new Notice(UI_TEXT.notices.credentialsNotConfigured);
         return [];
       }
       const date = this.dailyNotes.getDateFromActiveFile();

@@ -1,6 +1,7 @@
 'use strict';
 
 const obsidian = require('obsidian');
+const UI_TEXT = require('./ui-text');
 
 class YandexCalendarIntegrationSettingTab extends obsidian.PluginSettingTab {
     constructor(app, plugin) {
@@ -20,10 +21,10 @@ class YandexCalendarIntegrationSettingTab extends obsidian.PluginSettingTab {
 
     renderEmailSetting(containerEl) {
         new obsidian.Setting(containerEl)
-            .setName('Email')
-            .setDesc('Enter the email address that is used for scheduling in the calendar')
+            .setName(UI_TEXT.settings.emailName)
+            .setDesc(UI_TEXT.settings.emailDesc)
             .addText((text) => text
-                .setPlaceholder('Enter your email')
+                .setPlaceholder(UI_TEXT.settings.emailPlaceholder)
                 .setValue(this.plugin.settings.email)
                 .onChange(async (value) => {
                     this.plugin.settings.email = value;
@@ -34,42 +35,42 @@ class YandexCalendarIntegrationSettingTab extends obsidian.PluginSettingTab {
 
     renderPasswordInput(containerEl) {
         const linkContainer = containerEl.createDiv();
-        linkContainer.appendText("Enter your Yandex Calendar ");
+        linkContainer.appendText(UI_TEXT.settings.passwordIntro);
 
         const linkElement = document.createElement('a');
         linkElement.href = 'https://id.yandex.ru/security/app-passwords';
-        linkElement.textContent = 'app password';
+        linkElement.textContent = UI_TEXT.settings.appPasswordLink;
         linkContainer.appendChild(linkElement);
 
         let password = '';
 
         new obsidian.Setting(containerEl)
-            .setName('Password')
+            .setName(UI_TEXT.settings.passwordName)
             .setDesc(linkContainer)
             .addText(text => text
-                .setPlaceholder('Enter password')
+                .setPlaceholder(UI_TEXT.settings.passwordPlaceholder)
                 .setValue('')
                 .onChange((value) => password = value)
             )
             .addButton(button => button
-                .setButtonText('Save Password')
+                .setButtonText(UI_TEXT.settings.savePassword)
                 .setCta()
                 .onClick(async () => {
                     if (!password) {
-                        new Notice('Please enter a password');
+                        new Notice(UI_TEXT.notices.passwordEmpty);
                         return;
                     }
 
                     await this.plugin.secureSettings.savePassword(password);
-                    new Notice('Password saved securely!');
+                    new Notice(UI_TEXT.notices.passwordSaved);
                     this.display();
                 })
             ).addButton(button => button
-                .setButtonText('Clear Password')
+                .setButtonText(UI_TEXT.settings.clearPassword)
                 .setCta()
                 .onClick(async () => {
                     this.plugin.secureSettings.clearPassword();
-                    new Notice('Password cleared');
+                    new Notice(UI_TEXT.notices.passwordCleared);
                     this.display();
                 })
             );
@@ -77,10 +78,10 @@ class YandexCalendarIntegrationSettingTab extends obsidian.PluginSettingTab {
 
     renderPatternSetting(containerEl) {
         new obsidian.Setting(containerEl)
-            .setName('Event task pattern')
-            .setDesc('Enter a pattern for the event task')
+            .setName(UI_TEXT.settings.patternName)
+            .setDesc(UI_TEXT.settings.patternDesc)
             .addText((text) => text
-                .setPlaceholder('Enter pattern')
+                .setPlaceholder(UI_TEXT.settings.patternPlaceholder)
                 .setValue(this.plugin.settings.pattern)
                 .onChange(async (value) => {
                     this.plugin.settings.pattern = value;
