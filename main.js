@@ -110,15 +110,7 @@ var require_yandex_calendar_client = __commonJS({
       buildDateRange(date) {
         const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
         const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 0, 0, 0, 0);
-        const formatDate = (dateToFormat) => {
-          const year = dateToFormat.getUTCFullYear();
-          const month = String(dateToFormat.getUTCMonth() + 1).padStart(2, "0");
-          const day = String(dateToFormat.getUTCDate()).padStart(2, "0");
-          const hours = String(dateToFormat.getUTCHours()).padStart(2, "0");
-          const minutes = String(dateToFormat.getUTCMinutes()).padStart(2, "0");
-          const seconds = String(dateToFormat.getUTCSeconds()).padStart(2, "0");
-          return `${year}${month}${day}T${hours}${minutes}${seconds}Z`;
-        };
+        const formatDate = (dateToFormat) => dateToFormat.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
         return {
           start: formatDate(start),
           end: formatDate(end)
@@ -379,6 +371,14 @@ var YandexCalendarIntegrationPlugin = class extends obsidian.Plugin {
         this.insertEvent(editor);
       }
     });
+    this.addCommand({
+      id: "refresh-events-from-yandex-calendar",
+      name: "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0441\u043E\u0431\u044B\u0442\u0438\u044F \u0438\u0437 \u042F\u043D\u0434\u0435\u043A\u0441 \u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044F",
+      hotkeys: [{ modifiers: ["Mod", "Shift"], key: "E" }],
+      editorCallback: (editor) => {
+        this.refreshEvents(editor);
+      }
+    });
   }
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
@@ -388,19 +388,56 @@ var YandexCalendarIntegrationPlugin = class extends obsidian.Plugin {
   }
   async insertEvent(editor) {
     try {
-      if (!this.validateSecurityRequirements()) {
+      const block = await this.buildCalendarBlock();
+      if (block === null) {
         return;
       }
-      const events = await this.getEvents();
-      const pattern = this.settings.pattern;
-      const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
-      const formattedEvents = this.formatEventsByPattern(sortedEvents, pattern);
       const cursor = editor.getCursor();
-      editor.replaceRange(formattedEvents, cursor);
+      editor.replaceRange(block, cursor);
     } catch (error) {
       console.error("Failed to insert event:", error);
       new Notice("Failed to insert event from Yandex Calendar");
     }
+  }
+  async refreshEvents(editor) {
+    try {
+      const block = await this.buildCalendarBlock();
+      if (block === null) {
+        return;
+      }
+      this.replaceCalendarBlock(editor, block);
+    } catch (error) {
+      console.error("Failed to refresh events:", error);
+      new Notice("Failed to refresh events from Yandex Calendar");
+    }
+  }
+  async buildCalendarBlock() {
+    if (!this.validateSecurityRequirements()) {
+      return null;
+    }
+    const events = await this.getEvents();
+    if (events.length === 0) {
+      new Notice("\u041D\u0435\u0442 \u0441\u043E\u0431\u044B\u0442\u0438\u0439 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F");
+      return null;
+    }
+    const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
+    return this.formatCalendarBlock(sortedEvents, this.settings.pattern);
+  }
+  replaceCalendarBlock(editor, block) {
+    const match = editor.getValue().match(/```yandex-calendar[\s\S]*?```\n?/);
+    if (!match) {
+      const cursor = editor.getCursor();
+      editor.replaceRange(block, cursor);
+      return;
+    }
+    const from = editor.offsetToPos(match.index);
+    const to = editor.offsetToPos(match.index + match[0].length);
+    editor.replaceRange(block, from, to);
+  }
+  formatCalendarBlock(events, pattern) {
+    return `\`\`\`yandex-calendar
+${this.formatEventsByPattern(events, pattern)}\`\`\`
+`;
   }
   validateSecurityRequirements() {
     if (!this.secureSettings.hasStoredPassword()) {

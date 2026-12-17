@@ -38,16 +38,10 @@ class YandexCalendarClient {
         const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
         const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 0, 0, 0, 0);
 
-        const formatDate = (dateToFormat) => {
-            const year = dateToFormat.getUTCFullYear();
-            const month = String(dateToFormat.getUTCMonth() + 1).padStart(2, '0');
-            const day = String(dateToFormat.getUTCDate()).padStart(2, '0');
-            const hours = String(dateToFormat.getUTCHours()).padStart(2, '0');
-            const minutes = String(dateToFormat.getUTCMinutes()).padStart(2, '0');
-            const seconds = String(dateToFormat.getUTCSeconds()).padStart(2, '0');
-
-            return `${year}${month}${day}T${hours}${minutes}${seconds}Z`;
-        };
+        const formatDate = (dateToFormat) => dateToFormat
+            .toISOString()
+            .replace(/[-:]/g, '')
+            .replace(/\.\d{3}/, '');
 
         return {
             start: formatDate(start),

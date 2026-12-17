@@ -157,6 +157,37 @@ function buildSampleEvent(plugin) {
     return plugin.calendarClient.parseEvent(ical.match(/BEGIN:VEVENT([\s\S]*?)END:VEVENT/)[1]);
 }
 
+function createEditor(initialContent, cursor = { line: 0, ch: 0 }) {
+    let content = initialContent;
+
+    const posToOffset = (pos) => {
+        const lines = content.split('\n');
+        let offset = 0;
+        for (let i = 0; i < pos.line; i++) {
+            offset += lines[i].length + 1;
+        }
+        return offset + pos.ch;
+    };
+
+    return {
+        getValue: () => content,
+        getCursor: () => cursor,
+        offsetToPos: (offset) => {
+            const lines = content.split('\n');
+            let line = 0;
+            let remaining = offset;
+            while (line < lines.length - 1 && remaining > lines[line].length) {
+                remaining -= lines[line].length + 1;
+                line++;
+            }
+            return { line, ch: remaining };
+        },
+        replaceRange: (text, from, to = from) => {
+            content = content.slice(0, posToOffset(from)) + text + content.slice(posToOffset(to));
+        }
+    };
+}
+
 beforeEach(() => {
     notices.length = 0;
 });
@@ -172,7 +203,7 @@ test('buildCalendarQuery injects start and end', async () => {
     assert.ok(query.includes('end="20250102T000000Z"'));
 });
 
-test('buildDateRange keeps the UTC-component quirk', { skip: process.env.TZ !== 'Europe/Moscow' }, async () => {
+test('buildDateRange covers the local day expressed in UTC', { skip: process.env.TZ !== 'Europe/Moscow' }, async () => {
     const plugin = createPlugin();
     await plugin.initializePlugin();
 
@@ -242,6 +273,36 @@ test('formatEventsByPattern joins events with newlines', async () => {
     const formatted = await plugin.formatEventsByPattern(events, '- ${summary}');
 
     assert.equal(formatted, '- Созвон по проекту\n- Созвон по проекту\n');
+});
+
+test('formatCalendarBlock wraps events in yandex-calendar fence', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    const events = [buildSampleEvent(plugin), buildSampleEvent(plugin)];
+    const block = plugin.formatCalendarBlock(events, '- ${summary}');
+
+    assert.equal(block, '```yandex-calendar\n- Созвон по проекту\n- Созвон по проекту\n```\n');
+});
+
+test('replaceCalendarBlock replaces existing fenced block in place', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    const editor = createEditor('Заметка\n```yandex-calendar\n- старьё\n```\nПосле\n');
+    plugin.replaceCalendarBlock(editor, '```yandex-calendar\n- новьё\n```\n');
+
+    assert.equal(editor.getValue(), 'Заметка\n```yandex-calendar\n- новьё\n```\nПосле\n');
+});
+
+test('replaceCalendarBlock inserts at cursor when no block exists', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    const editor = createEditor('Заметка\n', { line: 1, ch: 0 });
+    plugin.replaceCalendarBlock(editor, '```yandex-calendar\n- новьё\n```\n');
+
+    assert.equal(editor.getValue(), 'Заметка\n```yandex-calendar\n- новьё\n```\n');
 });
 
 test('unescapeTemplateLiterals converts escaped newlines and tabs', async () => {

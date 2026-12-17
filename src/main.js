@@ -44,6 +44,15 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
                 this.insertEvent(editor);
             }
         });
+
+        this.addCommand({
+            id: 'refresh-events-from-yandex-calendar',
+            name: 'Обновить события из Яндекс Календаря',
+            hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'E' }],
+            editorCallback: (editor) => {
+                this.refreshEvents(editor);
+            }
+        });
     }
 
     async loadSettings() {
@@ -56,22 +65,67 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
 
     async insertEvent(editor) {
         try {
-            if (!this.validateSecurityRequirements()) {
+            const block = await this.buildCalendarBlock();
+
+            if (block === null) {
                 return;
             }
 
-            const events = await this.getEvents();
-            const pattern = this.settings.pattern;
-
-            const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
-            const formattedEvents = this.formatEventsByPattern(sortedEvents, pattern);
-
             const cursor = editor.getCursor();
-            editor.replaceRange(formattedEvents, cursor);
+            editor.replaceRange(block, cursor);
         } catch (error) {
             console.error('Failed to insert event:', error);
             new Notice('Failed to insert event from Yandex Calendar');
         }
+    }
+
+    async refreshEvents(editor) {
+        try {
+            const block = await this.buildCalendarBlock();
+
+            if (block === null) {
+                return;
+            }
+
+            this.replaceCalendarBlock(editor, block);
+        } catch (error) {
+            console.error('Failed to refresh events:', error);
+            new Notice('Failed to refresh events from Yandex Calendar');
+        }
+    }
+
+    async buildCalendarBlock() {
+        if (!this.validateSecurityRequirements()) {
+            return null;
+        }
+
+        const events = await this.getEvents();
+
+        if (events.length === 0) {
+            new Notice('Нет событий на сегодня');
+            return null;
+        }
+
+        const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
+        return this.formatCalendarBlock(sortedEvents, this.settings.pattern);
+    }
+
+    replaceCalendarBlock(editor, block) {
+        const match = editor.getValue().match(/```yandex-calendar[\s\S]*?```\n?/);
+
+        if (!match) {
+            const cursor = editor.getCursor();
+            editor.replaceRange(block, cursor);
+            return;
+        }
+
+        const from = editor.offsetToPos(match.index);
+        const to = editor.offsetToPos(match.index + match[0].length);
+        editor.replaceRange(block, from, to);
+    }
+
+    formatCalendarBlock(events, pattern) {
+        return `\`\`\`yandex-calendar\n${this.formatEventsByPattern(events, pattern)}\`\`\`\n`;
     }
 
     validateSecurityRequirements() {

@@ -50,6 +50,8 @@ src/
   [app password](https://id.yandex.ru/security/app-passwords) (account passwords are not accepted).
 - Internet access for the CalDAV requests.
 - Node.js `>= 22` — for building and running the test suite.
+- [`just`](https://github.com/casey/just) (command runner) — only needed for the `just` recipes
+  below; the npm scripts work without it.
 
 ## Build
 
@@ -60,6 +62,16 @@ npm run build
 
 Bundles `src/` into the root `main.js` (CommonJS, `obsidian` external). `npm run dev` rebuilds on
 change during development.
+
+All common tasks are also available as `just` recipes:
+
+| Command | What it does |
+|---|---|
+| `just install` | Install dependencies, including devDependencies even with `NODE_ENV=production` |
+| `just build` | Bundle `src/` into the root `main.js` |
+| `just dev` | Rebuild `main.js` on change during development |
+| `just test` | Run the `node:test` suite against `src/`, no build needed |
+| `just check` | Syntax-check all `src/` modules |
 
 ## Installation
 
@@ -77,9 +89,23 @@ plugin.
 3. Run the command **"Yandex Calendar Integration: Вставить событие из Яндекс Календаря в позицию
    курсора"** from the command palette (`Ctrl/Cmd+P`), or bind it to a hotkey.
 
+To update the block later, run **"Yandex Calendar Integration: Обновить события из Яндекс
+Календаря"** (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces the
+existing ```yandex-calendar block in the active note, or inserts a new one if none exists.
+
 The day's events are fetched, sorted by start time, formatted with the pattern and inserted at the
-cursor. Running the command again appends again — previously inserted events are never updated or
-removed.
+cursor, wrapped in a fenced code block so the plugin can find its own block later:
+
+````text
+```yandex-calendar
+- [ ] 10:00 - 11:00: Team sync
+	Описание: ...
+	Ссылка на событие: ...
+```
+````
+
+If there are no events for the day, nothing is inserted. The insert command always appends a new
+block at the cursor; use the refresh command to update an existing block in place.
 
 ### Event pattern
 
@@ -111,19 +137,16 @@ Default pattern:
 npm test
 ```
 
-Runs the `node:test` suite in `tests/` — 18 tests, zero dependencies. The `obsidian` module and
-browser globals are stubbed in the test file, so nothing outside Node is needed. The suite
-deliberately pins the date-range UTC quirk below. The npm script runs the suite in the
-`Europe/Moscow` timezone; the `TZ=` prefix is POSIX-only, so on Windows run it in WSL or set the
-timezone first.
+Runs the `node:test` suite in `tests/` — zero dependencies. The `obsidian` module and browser
+globals are stubbed in the test file, so nothing outside Node is needed. The npm script runs the
+suite in the `Europe/Moscow` timezone; the `TZ=` prefix is POSIX-only, so on Windows run it in WSL
+or set the timezone first.
 
 ## Known limitations
 
-- **Date-range UTC quirk:** `buildDateRange` builds the query window from local midnight but formats
-  it with UTC getters, so outside UTC the CalDAV window shifts by the timezone offset. Pinned by the
-  `buildDateRange keeps the UTC-component quirk` test; fixing it is a deliberate behavior change.
 - Only the default calendar (`events-default`) is queried.
-- The command inserts events but never replaces or updates previously inserted ones.
+- The insert command never updates a previously inserted block — use the refresh command
+  (`Ctrl/Cmd+Shift+E`) to replace it in place.
 
 ## Security
 
