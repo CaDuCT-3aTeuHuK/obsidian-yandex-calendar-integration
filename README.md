@@ -1,136 +1,146 @@
-# Obsidian Yandex Calendar Integration
+# Yandex Calendar Integration
 
-Плагин для интеграции Obsidian с Яндекс Календарем, позволяющий автоматически вставлять события из календаря в ваши ежедневные заметки.
+An Obsidian plugin that fetches the current day's events from Yandex Calendar and inserts them at
+the cursor in the active daily note, formatted with a configurable template. Runs on desktop and
+mobile; there is no background sync — events are inserted only when you run the command.
 
-## Описание
+The plugin trusts Obsidian's own definition of a daily note: the active file counts as a daily note
+only if the core **Daily notes** plugin lists it (its configured folder and date format). The plugin
+has no folder/format settings of its own.
 
-Плагин синхронизируется с Яндекс Календарем и позволяет автоматически добавлять события текущего дня в ваши ежедневные заметки Obsidian. События форматируются согласно заданному шаблону и вставляются в позицию курсора.
+## Architecture
 
-## Установка
-### Если плагин добавлен в Community plugins
+Source lives in `src/` as CommonJS modules; `main.js` in the repo root is the esbuild bundle that
+Obsidian loads. Runtime dependencies: none beyond the `obsidian` module provided by the app.
 
-1. Откройте Obsidian
-2. Перейдите в Настройки → Community plugins
-3. Отключите Restricted mode (если включен)
-4. Нажмите "Browse" и найдите "Yandex Calendar Integration"
-5. Установите плагин и активируйте его
+```
+src/
+  ├─ main.js                    plugin entry: commands, settings, editor insertion
+  ├─ daily-note-service.js      asks the core Daily notes plugin for the active note's date
+  ├─ yandex-calendar-client.js  CalDAV REPORT to caldav.yandex.ru, iCalendar parsing
+  ├─ calendar-event-dto.js      event model + template formatting
+  ├─ settings-tab.js            settings UI
+  └─ secure-settings.js         app password in app.saveLocalStorage
+```
 
-### Альтернативная установка (если плагина нет в Community Plugins)
+- `src/main.js` — `YandexCalendarIntegrationPlugin` and `DEFAULT_SETTINGS`.
+- `src/daily-note-service.js` — `DailyNoteService`: calls `getAllDailyNotes()` on the core plugin's
+  instance, matches the active file by path, and parses the matched date key with
+  `window.moment(key, format, true)` in strict mode.
+- `src/yandex-calendar-client.js` — `YandexCalendarClient`: builds a CalDAV `calendar-query` XML
+  body, sends a `REPORT` request to `https://caldav.yandex.ru/calendars/<email>/events-default`
+  with Basic auth, and parses the returned iCalendar data into `CalendarEventDto`s. Only the
+  default calendar is queried.
+- `src/calendar-event-dto.js` — `CalendarEventDto`: event fields + template formatting.
+- `src/settings-tab.js` — `YandexCalendarIntegrationSettingTab`.
+- `src/secure-settings.js` — `SecureSettings`: app password in `app.saveLocalStorage`.
+- `main.js` — generated esbuild bundle (do not edit; rebuild with `npm run build`).
+- `manifest.json` — plugin metadata (`minAppVersion: 1.8.0`); no `main` field, so Obsidian defaults
+  to `main.js`.
+- `package.json` — `build`/`dev`/`test` scripts, esbuild as the only dev dependency.
+- `tests/main.test.js` — the `node:test` suite, run against `src/` directly (no build needed); stubs
+  the `obsidian` module and browser globals (see Testing).
+- `docs/imgs/` — screenshots.
 
-Если плагин недоступен в официальном каталоге Community Plugins, вы можете установить его вручную:
-1. Скачайте последнюю версию плагина из репозитория GitHub:
-    - Перейдите на страницу релизов плагина
-    - Скачайте архив `obsidian-yandex-calendar-integration.zip`
-2. Распакуйте архив в папку плагинов Obsidian:
-    - Откройте папку вашего vault Obsidian
-    - Перейдите в подпапку `.obsidian/plugins/`
-    - Создайте папку `obsidian-yandex-calendar-integration`
-    - Скопируйте все файлы из распакованного архива в эту папку
-3. Активируйте плагин:
-    - Перезапустите Obsidian
-    - Перейдите в Настройки → Community plugins
-    - Активируйте "Yandex Calendar Integration" в списке установленных плагинов
+## Prerequisites
 
-## Настройка
+- Obsidian `1.8.0` or newer with the core **Daily notes** plugin enabled and configured (folder +
+  date format).
+- A Yandex account with calendar access and an
+  [app password](https://id.yandex.ru/security/app-passwords) (account passwords are not accepted).
+- Internet access for the CalDAV requests.
+- Node.js `>= 22` — for building and running the test suite.
 
-1. **Ввод email**:
-    - Введите email, который используется для доступа к Яндекс Календарю
-2. **Сохранение пароля приложения Яндекс**:
-    - Введите пароль приложения для Яндекс Календаря (сгенерированный в [Пароли приложений](https://id.yandex.ru/security/app-passwords))
-    - Пароль будет сохранен безопасно (с использованием встроенного безопасного хранилища Obsidian)
-3. **Event task pattern**
-    -  Введите шаблон для форматирования событий
+## Build
 
-### Важно
-- Пароль нужно ввести только один раз при настройке
-- После сохранения пароля плагин будет автоматически использовать его для всех последующих запросов
-- Для смены пароля используйте кнопку "Clear Password" в настройках
+```sh
+npm install
+npm run build
+```
 
-## Использование
-### Автоматическое получение событий
+Bundles `src/` into the root `main.js` (CommonJS, `obsidian` external). `npm run dev` rebuilds on
+change during development.
 
-1. Откройте ежедневную заметку (Daily Note)
-2. Установите курсор в место, куда хотите вставить события
-3. Выполните одно из следующих действий:
-    - Используйте горячие клавиши (назначаются в настройках Obsidian)
-    - Вызовите командную палитру (Ctrl/Cmd + P) и выполните команду: "Yandex Calendar Integration: Вставить событие из Яндекс Календаря в позицию курсора"
+## Installation
 
-### Как это работает
+From the Community plugins catalog (Settings → Community plugins → Browse → "Yandex Calendar
+Integration"), or manually: download the release archive, unzip it into
+`<vault>/.obsidian/plugins/obsidian-yandex-calendar-integration/`, restart Obsidian and enable the
+plugin.
 
-- Плагин определяет дату текущей ежедневной заметки
-- Отправляет запрос к API Яндекс Календаря для получения событий этого дня
-- Форматирует события согласно заданному шаблону
-- Вставляет события в позицию курсора
+## Usage
 
-## Настройка шаблона событий
+1. Open the plugin settings: set the **Email** used for the calendar, paste the app password and
+   press **Save Password** (stored via Obsidian's `app.saveLocalStorage`), adjust the **Event task
+   pattern** if needed.
+2. Open a daily note and put the cursor where the events should go.
+3. Run the command **"Yandex Calendar Integration: Вставить событие из Яндекс Календаря в позицию
+   курсора"** from the command palette (`Ctrl/Cmd+P`), or bind it to a hotkey.
 
-Вы можете настроить формат отображения событий используя следующие переменные:
-### Доступные поля
+The day's events are fetched, sorted by start time, formatted with the pattern and inserted at the
+cursor. Running the command again appends again — previously inserted events are never updated or
+removed.
 
-- `${summary}` - название события
-- `${dateStart}` - полная дата начала события
-- `${dateEnd}` - полная дата окончания события
-- `${timeStart}` - время начала события
-- `${timeEnd}` - время окончания события
-- `${description}` - описание события
-- `${url}` - ссылка на событие
+### Event pattern
 
-### Примеры шаблонов
+Placeholders:
 
-**Стандартный шаблон:**
+| Placeholder | Meaning |
+|---|---|
+| `${summary}` | event title |
+| `${timeStart}` | start time (HH:mm) |
+| `${timeEnd}` | end time (HH:mm) |
+| `${dateStart}` | full start date/time |
+| `${dateEnd}` | full end date/time |
+| `${description}` | description |
+| `${url}` | event link |
+
+Default pattern:
 
 ```text
 - [ ] ${timeStart} - ${timeEnd}: ${summary}
-    Описание: ${description}
-    Ссылка на событие: ${url}
-```
-Результат добавления событий в заметку с данным шаблоном:  
-![alt text](<docs/imgs/Pasted image 20251125023331.png>)
-
-**Простой шаблон:**
-
-```text
-- ${timeStart}-${timeEnd} | ${summary}
+	Описание: ${description}
+	Ссылка на событие: ${url}
 ```
 
-**Подробный шаблон:**
+![Example of events inserted with the default pattern](<docs/imgs/Pasted image 20251125023331.png>)
 
-```text
-## ${summary}
-**Время:** ${timeStart} - ${timeEnd}
-**Описание:** ${description}
-[Ссылка](${url})
+## Testing
+
+```sh
+npm test
 ```
 
-## Требования
+Runs the `node:test` suite in `tests/` — 18 tests, zero dependencies. The `obsidian` module and
+browser globals are stubbed in the test file, so nothing outside Node is needed. The suite
+deliberately pins the date-range UTC quirk below. The npm script runs the suite in the
+`Europe/Moscow` timezone; the `TZ=` prefix is POSIX-only, so on Windows run it in WSL or set the
+timezone first.
 
-- Аккаунт Яндекс с доступом к Яндекс Календарю
-- Включенный плагин Daily Notes в Obsidian
-- Стабильное интернет-соединение для синхронизации с календарем
+## Known limitations
 
-## Безопасность
+- **Date-range UTC quirk:** `buildDateRange` builds the query window from local midnight but formats
+  it with UTC getters, so outside UTC the CalDAV window shifts by the timezone offset. Pinned by the
+  `buildDateRange keeps the UTC-component quirk` test; fixing it is a deliberate behavior change.
+- Only the default calendar (`events-default`) is queried.
+- The command inserts events but never replaces or updates previously inserted ones.
 
-- Пароли хранятся в защищенном хранилище Obsidian
-- Данные передаются через защищенное HTTPS-соединение
-- Плагин имеет доступ только к вашему календарю Яндекс
+## Security
 
-## Устранение неполадок
+- The app password is stored via Obsidian's `app.saveLocalStorage`; the plugin never writes it to a
+  file.
+- All requests go over HTTPS with Basic auth.
+- The plugin only reads the single Yandex calendar.
 
-**События не вставляются:**
-- Проверьте подключение к интернету
-- Убедитесь, что открыта ежедневная заметка
-- Проверьте правильность email и пароля в настройках
+## Troubleshooting
 
-## Поддержка
+**Events are not inserted:**
 
-Если у вас возникли проблемы или есть предложения по улучшению плагина, создайте issue в репозитории плагина на GitHub.
+- Make sure the active file is a daily note (correct folder and date format, per Obsidian's own
+  Daily notes settings).
+- Check the email and app password in the settings.
+- Check the internet connection.
 
-## Разработчик
-👨‍💻 **Пахомов Сергей**
-- GitHub: [@CaDuCT-3aTeuHuK](https://github.com/CaDuCT-3aTeuHuK)
-- LinkedIn: [Пахомов Сергей](https://www.linkedin.com/in/%D1%81%D0%B5%D1%80%D0%B3%D0%B5%D0%B9-%D0%BF%D0%B0%D1%85%D0%BE%D0%BC%D0%BE%D0%B2-427b62217?trk=contact-info)
-- Telegram: [Чат Пахомов Сергей | java-dev/ментор](https://t.me/spakhomov_java)
+## License
 
----
-
-**Примечание:** Для работы плагина требуется аккаунт Яндекса и корректно настроенные ежедневные заметки в Obsidian.
+MIT — see `LICENSE`.
