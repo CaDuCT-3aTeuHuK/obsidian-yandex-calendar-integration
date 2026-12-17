@@ -150,26 +150,21 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
     }
 
     async getEvents() {
-        try {
-            const email = this.settings.email;
-            const password = await this.getStoredPassword();
+        const email = this.settings.email;
+        const password = await this.getStoredPassword();
 
-            if (!email || !password) {
-                new Notice(UI_TEXT.notices.credentialsNotConfigured);
-                return [];
-            }
-
-            const date = this.dailyNotes.getDateFromActiveFile();
-
-            if (!date) {
-                return [];
-            }
-
-            return await this.calendarClient.fetchEvents(email, password, date);
-        } catch (error) {
-            console.error('Failed to get events:', error);
+        if (!email || !password) {
+            new Notice(UI_TEXT.notices.credentialsNotConfigured);
             return [];
         }
+
+        const date = this.dailyNotes.getDateFromActiveFile();
+
+        if (!date) {
+            return [];
+        }
+
+        return await this.calendarClient.fetchEvents(email, password, date);
     }
 
     formatEventsByPattern(events, pattern) {

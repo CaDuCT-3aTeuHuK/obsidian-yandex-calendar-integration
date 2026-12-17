@@ -34,35 +34,9 @@ class YandexCalendarClient {
     }
 
     async listCalendars(email, password) {
-        const principal = await this.discoverPropertyHref(
-            email, password, `${CALDAV_ORIGIN}/`, 'D:current-user-principal', '0'
-        );
-        const home = await this.discoverPropertyHref(
-            email, password, principal, 'C:calendar-home-set', '0'
-        );
+        const home = `${CALDAV_ORIGIN}/calendars/${email}/`;
         const data = await this.makeRequest(email, password, 'PROPFIND', home, this.buildCalendarListQuery(), '1');
         return this.parseCalendarList(data);
-    }
-
-    async discoverPropertyHref(email, password, url, propertyTag, depth) {
-        const body = `<?xml version="1.0" encoding="utf-8" ?>
-<D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
-    <D:prop>
-        <${propertyTag}/>
-    </D:prop>
-</D:propfind>`;
-        const data = await this.makeRequest(email, password, 'PROPFIND', url, body, depth);
-        return this.parseHrefProperty(data, propertyTag);
-    }
-
-    parseHrefProperty(xmlText, propertyTag) {
-        const propMatch = new RegExp(`<${propertyTag}>[\\s\\S]*?<D:href>([\\s\\S]*?)</D:href>`).exec(xmlText);
-
-        if (!propMatch) {
-            throw new Error(`CalDAV discovery failed: ${propertyTag} not found in response`);
-        }
-
-        return this.resolveHref(propMatch[1]);
     }
 
     resolveHref(href) {
@@ -87,6 +61,10 @@ class YandexCalendarClient {
                 },
                 body
             });
+
+            if (response.status >= 400) {
+                throw new Error(`CalDAV request returned HTTP ${response.status}`);
+            }
 
             return response.text;
         } catch (error) {
