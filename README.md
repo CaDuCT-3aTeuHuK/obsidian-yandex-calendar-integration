@@ -1,5 +1,7 @@
 # Yandex Calendar Integration Remastered
 
+> Fork of [obsidian-yandex-calendar-integration](https://github.com/CaDuCT-3aTeuHuK/obsidian-yandex-calendar-integration) by [CaDuCT-3aTeuHuK](https://github.com/CaDuCT-3aTeuHuK), the original author.
+
 An Obsidian plugin that fetches the current day's events from Yandex Calendar and inserts them at
 the cursor in the active daily note, formatted with a configurable template. Runs on desktop and
 mobile; there is no background sync — events are inserted only when you run the command.
@@ -32,28 +34,13 @@ src/
   [app password](https://id.yandex.ru/security/app-passwords) (account passwords are not accepted).
 - Internet access for the CalDAV requests.
 - Node.js `>= 22` — for building and running the test suite.
-- [`just`](https://github.com/casey/just) (command runner) — only needed for the `just` recipes
-  below; the npm scripts work without it.
+- [`just`](https://github.com/casey/just) (command runner) — only needed for the `just` recipes in
+  `docs/build-and-install.md`; the npm scripts work without it.
 
-## Build
+## Building and installing from source
 
-```sh
-npm install
-npm run build
-```
-
-Bundles `src/` into `dst/main.js` (CommonJS, `obsidian` external, minified). `npm run dev` rebuilds on
-change during development.
-
-All common tasks are also available as `just` recipes:
-
-| Command | What it does |
-|---|---|
-| `just install` | Install dependencies, including devDependencies even with `NODE_ENV=production` |
-| `just build` | Bundle `src/` into `dst/main.js` |
-| `just dev` | Rebuild `dst/main.js` on change during development |
-| `just test` | Run the `node:test` suite against `src/`, no build needed |
-| `just check` | Syntax-check all `src/` modules |
+See [`docs/build-and-install.md`](docs/build-and-install.md) — build instructions and the
+step-by-step guide to installing the plugin into any vault.
 
 ## Installation
 
@@ -61,28 +48,6 @@ From the Community plugins catalog (Settings → Community plugins → Browse �
 Integration Remastered"), or manually: download the release archive, unzip it into
 `<vault>/.obsidian/plugins/yandex-calendar-integration-remastered/`, restart Obsidian and enable the
 plugin.
-
-## Install from source into any vault
-
-1. Build the bundle; the build also copies `manifest.json` into `dst/`:
-
-   ```sh
-   npm install
-   npm run build
-   ```
-
-   Output: `dst/main.js` (minified bundle) and `dst/manifest.json` (copied from the repo root).
-
-2. Copy both files into the vault's plugins folder — the folder name must match the id in
-   `manifest.json`:
-
-   ```sh
-   mkdir -p "<vault>/.obsidian/plugins/yandex-calendar-integration-remastered"
-   cp dst/* "<vault>/.obsidian/plugins/yandex-calendar-integration-remastered/"
-   ```
-
-3. Restart Obsidian and enable **Yandex Calendar Integration Remastered** in Settings →
-   Community plugins.
 
 ## Usage
 
