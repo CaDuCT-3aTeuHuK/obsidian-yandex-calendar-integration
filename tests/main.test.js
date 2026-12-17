@@ -289,14 +289,50 @@ test('formatEventsByPattern joins events with newlines', async () => {
     assert.equal(formatted, '- Созвон по проекту\n- Созвон по проекту\n');
 });
 
-test('formatCalendarBlock wraps events in yandex-calendar fence', async () => {
+test('renderCalendarBlock places template lines above the formatted events', async () => {
     const plugin = createPlugin();
     await plugin.initializePlugin();
 
     const events = [buildSampleEvent(plugin), buildSampleEvent(plugin)];
-    const block = plugin.formatCalendarBlock(events, '- ${summary}');
+    const block = plugin.renderCalendarBlock(['- ${summary}'], events);
 
-    assert.equal(block, '```yandex-calendar\n- Созвон по проекту\n- Созвон по проекту\n```\n');
+    assert.equal(block, '```yandex-calendar\n- ${summary}\n- Созвон по проекту\n- Созвон по проекту\n```\n');
+});
+
+test('resolveTemplateLines keeps only placeholder lines from the block', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    const editor = createEditor('```yandex-calendar\n- ${summary}\n\tDesc: ${description}\n- Старое событие\n```\n');
+
+    assert.deepEqual(plugin.resolveTemplateLines(editor), ['- ${summary}', '\tDesc: ${description}']);
+});
+
+test('resolveTemplateLines falls back to the default template when the block has no placeholders', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    const editor = createEditor('```yandex-calendar\n- Вчерашнее событие\n```\n');
+    const lines = plugin.resolveTemplateLines(editor);
+
+    assert.deepEqual(lines, [
+        '- [ ] ${timeStart} - ${timeEnd}: ${summary}',
+        '\tDescription: ${description}',
+        '\tEvent link: ${url}'
+    ]);
+    assert.deepEqual(notices, ['No template lines (${...}) found in the yandex-calendar block, using the default pattern']);
+});
+
+test('resolveTemplateLines returns the default template silently when the note has no block', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    const editor = createEditor('Заметка без блока\n');
+    const lines = plugin.resolveTemplateLines(editor);
+
+    assert.equal(lines.length, 3);
+    assert.ok(lines[0].includes('${summary}'));
+    assert.equal(notices.length, 0);
 });
 
 test('replaceCalendarBlock replaces existing fenced block in place', async () => {
@@ -317,13 +353,6 @@ test('replaceCalendarBlock inserts at cursor when no block exists', async () => 
     plugin.replaceCalendarBlock(editor, '```yandex-calendar\n- новьё\n```\n');
 
     assert.equal(editor.getValue(), 'Заметка\n```yandex-calendar\n- новьё\n```\n');
-});
-
-test('unescapeTemplateLiterals converts escaped newlines and tabs', async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    assert.equal(await plugin.unescapeTemplateLiterals('a\\nb\\tc'), 'a\nb\tc');
 });
 
 test('DailyNoteService returns date when active file is in core daily notes', async () => {
@@ -428,7 +457,7 @@ test('initializePlugin wires services and loads default settings', async () => {
     await plugin.initializePlugin();
 
     assert.equal(plugin.settings.email, '');
-    assert.ok(plugin.settings.pattern.includes('${summary}'));
+    assert.deepEqual(plugin.settings, { email: '' });
     assert.ok(plugin.secureSettings instanceof Object);
     assert.ok(plugin.dailyNotes instanceof Object);
     assert.ok(plugin.calendarClient instanceof Object);
@@ -855,7 +884,7 @@ test('fetchEvents throws when no calendars are discovered', async () => {
     );
 });
 
-test('buildCalendarBlock sorts events across calendars by start time', async () => {
+test('updateCalendarBlock replaces the block, keeping template lines and sorting events', async () => {
     const plugin = createPlugin({
         activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
@@ -869,10 +898,50 @@ test('buildCalendarBlock sorts events across calendars by start time', async () 
         plugin.calendarClient.parseEvent('SUMMARY:Раньше\nDTSTART:20250115T090000', 'B')
     ];
 
-    const block = await plugin.buildCalendarBlock();
+    const editor = createEditor('```yandex-calendar\n- ${summary}\n- Вчерашнее\n```\n');
+    await plugin.updateCalendarBlock(editor);
 
-    assert.ok(block.startsWith('```yandex-calendar\n'));
-    assert.ok(block.indexOf('Раньше') < block.indexOf('Позже'));
+    const value = editor.getValue();
+    assert.ok(value.startsWith('```yandex-calendar\n- ${summary}\n'));
+    assert.ok(value.indexOf('Раньше') < value.indexOf('Позже'));
+    assert.ok(!value.includes('Вчерашнее'));
+});
+
+test('updateCalendarBlock inserts a default template block at the cursor when the note has no block', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
+    });
+    await plugin.initializePlugin();
+    await plugin.secureSettings.savePassword('secret');
+    plugin.settings.email = 'user@ya.ru';
+
+    plugin.calendarClient.fetchEvents = async () => [
+        plugin.calendarClient.parseEvent('SUMMARY:Позже\nDTSTART:20250115T120000', 'A')
+    ];
+
+    const editor = createEditor('Заметка\n', { line: 1, ch: 0 });
+    await plugin.updateCalendarBlock(editor);
+
+    assert.ok(editor.getValue().startsWith('Заметка\n```yandex-calendar\n- [ ] ${timeStart} - ${timeEnd}: ${summary}\n'));
+});
+
+test('updateCalendarBlock leaves the note unchanged when there are no events', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
+    });
+    await plugin.initializePlugin();
+    await plugin.secureSettings.savePassword('secret');
+    plugin.settings.email = 'user@ya.ru';
+
+    plugin.calendarClient.fetchEvents = async () => [];
+
+    const editor = createEditor('```yandex-calendar\n- ${summary}\n```\n');
+    await plugin.updateCalendarBlock(editor);
+
+    assert.equal(editor.getValue(), '```yandex-calendar\n- ${summary}\n```\n');
+    assert.ok(notices.includes('No events for today'));
 });
 
 test('SecureSettings save, has, get and clear roundtrip', async () => {

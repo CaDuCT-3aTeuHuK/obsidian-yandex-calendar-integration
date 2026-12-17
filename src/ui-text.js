@@ -9,9 +9,9 @@ const UI_TEXT = {
         pluginInitFailed: 'Failed to initialize Yandex Calendar plugin',
         noPasswordStored: 'No password stored. Please save a password first.',
         credentialsNotConfigured: 'Email or password not configured',
-        insertFailed: 'Failed to insert event from Yandex Calendar',
-        refreshFailed: 'Failed to refresh events from Yandex Calendar',
+        updateFailed: 'Failed to update the calendar block',
         noEventsToday: 'No events for today',
+        noTemplateInBlock: 'No template lines (${...}) found in the yandex-calendar block, using the default pattern',
         dailyNotesPluginNotFound: 'Daily Notes plugin not found',
         noActiveNote: 'No active note',
         notADailyNote: 'This is not a daily note',
@@ -32,10 +32,7 @@ const UI_TEXT = {
         passwordName: 'Password',
         passwordPlaceholder: 'Enter password',
         savePassword: 'Save Password',
-        clearPassword: 'Clear Password',
-        patternName: 'Event task pattern',
-        patternDesc: 'Enter a pattern for the event task',
-        patternPlaceholder: 'Enter pattern'
+        clearPassword: 'Clear Password'
     }
 };
 

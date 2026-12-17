@@ -16,7 +16,6 @@ class YandexCalendarIntegrationSettingTab extends obsidian.PluginSettingTab {
 
         this.renderEmailSetting(containerEl);
         this.renderPasswordInput(containerEl);
-        this.renderPatternSetting(containerEl);
     }
 
     renderEmailSetting(containerEl) {
@@ -72,20 +71,6 @@ class YandexCalendarIntegrationSettingTab extends obsidian.PluginSettingTab {
                     this.plugin.secureSettings.clearPassword();
                     new Notice(UI_TEXT.notices.passwordCleared);
                     this.display();
-                })
-            );
-    }
-
-    renderPatternSetting(containerEl) {
-        new obsidian.Setting(containerEl)
-            .setName(UI_TEXT.settings.patternName)
-            .setDesc(UI_TEXT.settings.patternDesc)
-            .addText((text) => text
-                .setPlaceholder(UI_TEXT.settings.patternPlaceholder)
-                .setValue(this.plugin.settings.pattern)
-                .onChange(async (value) => {
-                    this.plugin.settings.pattern = value;
-                    await this.plugin.saveSettings();
                 })
             );
     }

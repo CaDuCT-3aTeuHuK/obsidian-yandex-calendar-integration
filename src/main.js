@@ -7,8 +7,17 @@ const YandexCalendarIntegrationSettingTab = require('./settings-tab');
 const SecureSettings = require('./secure-settings');
 const UI_TEXT = require('./ui-text');
 
+const CALENDAR_BLOCK_FENCE = '```yandex-calendar';
+const CALENDAR_BLOCK_PATTERN = /```yandex-calendar[\s\S]*?```\n?/;
+const TEMPLATE_LINE_PATTERN = /\$\{[^}]*\}/;
+
+const DEFAULT_TEMPLATE_LINES = [
+    '- [ ] ${timeStart} - ${timeEnd}: ${summary}',
+    '\tDescription: ${description}',
+    '\tEvent link: ${url}'
+];
+
 const DEFAULT_SETTINGS = {
-    pattern: "- [ ] ${timeStart} - ${timeEnd}: ${summary}\n\tDescription: ${description}\n\tEvent link: ${url}",
     email: ''
 }
 
@@ -42,7 +51,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             id: 'insert-event-from-yandex-calendar-at-cursor',
             name: UI_TEXT.commands.insertEvent,
             editorCallback: (editor) => {
-                this.insertEvent(editor);
+                this.updateCalendarBlock(editor);
             }
         });
 
@@ -51,7 +60,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             name: UI_TEXT.commands.refreshEvents,
             hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'E' }],
             editorCallback: (editor) => {
-                this.refreshEvents(editor);
+                this.updateCalendarBlock(editor);
             }
         });
     }
@@ -64,55 +73,50 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         await this.saveData(this.settings)
     }
 
-    async insertEvent(editor) {
+    async updateCalendarBlock(editor) {
         try {
-            const block = await this.buildCalendarBlock();
-
-            if (block === null) {
+            if (!this.validateSecurityRequirements()) {
                 return;
             }
 
-            const cursor = editor.getCursor();
-            editor.replaceRange(block, cursor);
-        } catch (error) {
-            console.error('Failed to insert event:', error);
-            new Notice(UI_TEXT.notices.insertFailed);
-        }
-    }
+            const events = await this.getEvents();
 
-    async refreshEvents(editor) {
-        try {
-            const block = await this.buildCalendarBlock();
-
-            if (block === null) {
+            if (events.length === 0) {
+                new Notice(UI_TEXT.notices.noEventsToday);
                 return;
             }
 
+            const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
+            const block = this.renderCalendarBlock(this.resolveTemplateLines(editor), sortedEvents);
             this.replaceCalendarBlock(editor, block);
         } catch (error) {
-            console.error('Failed to refresh events:', error);
-            new Notice(UI_TEXT.notices.refreshFailed);
+            console.error('Failed to update calendar block:', error);
+            new Notice(UI_TEXT.notices.updateFailed);
         }
     }
 
-    async buildCalendarBlock() {
-        if (!this.validateSecurityRequirements()) {
-            return null;
+    resolveTemplateLines(editor) {
+        const match = editor.getValue().match(CALENDAR_BLOCK_PATTERN);
+
+        if (!match) {
+            return DEFAULT_TEMPLATE_LINES.slice();
         }
 
-        const events = await this.getEvents();
+        const body = match[0]
+            .replace(/^```yandex-calendar\n?/, '')
+            .replace(/```\n?$/, '');
+        const templateLines = body.split('\n').filter(line => TEMPLATE_LINE_PATTERN.test(line));
 
-        if (events.length === 0) {
-            new Notice(UI_TEXT.notices.noEventsToday);
-            return null;
+        if (templateLines.length === 0) {
+            new Notice(UI_TEXT.notices.noTemplateInBlock);
+            return DEFAULT_TEMPLATE_LINES.slice();
         }
 
-        const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
-        return this.formatCalendarBlock(sortedEvents, this.settings.pattern);
+        return templateLines;
     }
 
     replaceCalendarBlock(editor, block) {
-        const match = editor.getValue().match(/```yandex-calendar[\s\S]*?```\n?/);
+        const match = editor.getValue().match(CALENDAR_BLOCK_PATTERN);
 
         if (!match) {
             const cursor = editor.getCursor();
@@ -125,8 +129,10 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         editor.replaceRange(block, from, to);
     }
 
-    formatCalendarBlock(events, pattern) {
-        return `\`\`\`yandex-calendar\n${this.formatEventsByPattern(events, pattern)}\`\`\`\n`;
+    renderCalendarBlock(templateLines, events) {
+        const pattern = templateLines.join('\n');
+        const eventsText = this.formatEventsByPattern(events, pattern).replace(/\n$/, '');
+        return `${CALENDAR_BLOCK_FENCE}\n${pattern}\n${eventsText}\n\`\`\`\n`;
     }
 
     validateSecurityRequirements() {
@@ -172,13 +178,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             let formatText = event.formatByPatternEvent(pattern);
             patternFormattedEvents = patternFormattedEvents + formatText + '\n';
         }
-        return this.unescapeTemplateLiterals(patternFormattedEvents);
-    }
-
-    unescapeTemplateLiterals(text) {
-        return text.replace(/\\n/g, '\n')
-            .replace(/\\t/g, '\t')
-            .replace(/\\r/g, '\r');
+        return patternFormattedEvents;
     }
 }
 

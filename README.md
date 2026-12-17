@@ -2,13 +2,14 @@
 
 > Fork of [obsidian-yandex-calendar-integration](https://github.com/CaDuCT-3aTeuHuK/obsidian-yandex-calendar-integration) by [CaDuCT-3aTeuHuK](https://github.com/CaDuCT-3aTeuHuK), the original author.
 
-An Obsidian plugin that fetches the current day's events from all user Yandex calendars and inserts them at
-the cursor in the active daily note, formatted with a configurable template. Runs on desktop and
-mobile; there is no background sync — events are inserted only when you run the command.
+An Obsidian plugin that fetches the current day's events from all user Yandex calendars and inserts them
+into a ```yandex-calendar block in the active daily note. The event format is set by a template that lives
+directly in that block in the note, not in the plugin settings. Runs on desktop and mobile; there is no
+background sync — events are inserted only when you run the command.
 
-The plugin trusts Obsidian's own definition of a daily note: the active file counts as a daily note
-only if the core **Daily notes** plugin lists it (its configured folder and date format). The plugin
-has no folder/format settings of its own.
+The plugin trusts Obsidian's own definition of a daily note: the active file counts as a daily note only
+if the core **Daily notes** plugin lists it (its configured folder and date format). The plugin has no
+folder/format settings of its own.
 
 ## Architecture
 
@@ -52,31 +53,47 @@ plugin.
 ## Usage
 
 1. Open the plugin settings: set the **Email** used for the calendar, paste the app password and
-   press **Save Password** (stored via Obsidian's `app.saveLocalStorage`), adjust the **Event task
-   pattern** if needed.
-2. Open a daily note and put the cursor where the events should go.
+   press **Save Password** (stored via Obsidian's `app.saveLocalStorage`).
+2. Put a ```yandex-calendar block with template lines into the daily note — or into the daily-note
+   template file, so every new daily note gets it. Every template line must contain at least one
+   `${...}` placeholder:
+
+   ````text
+   ```yandex-calendar
+   - [ ] ${timeStart} - ${timeEnd}: ${summary}
+   	Description: ${description}
+   	Event link: ${url}
+   ```
+   ````
+
 3. Run the command **"Yandex Calendar Integration Remastered: Insert event from Yandex Calendar at cursor
-   position"** from the command palette (`Ctrl/Cmd+P`), or bind it to a hotkey.
+   position"** from the command palette (`Ctrl/Cmd+P`), or bind it to a hotkey. The plugin fetches the
+   day's events, sorts them by start time and fills them into the block below the template lines:
 
-To update the block later, run **"Yandex Calendar Integration Remastered: Refresh events from Yandex
-Calendar"** (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces the
-existing ```yandex-calendar block in the active note, or inserts a new one if none exists.
+   ````text
+   ```yandex-calendar
+   - [ ] ${timeStart} - ${timeEnd}: ${summary}
+   	Description: ${description}
+   	Event link: ${url}
+   - [ ] 10:00 - 11:00: Team sync
+   	Description: ...
+   	Event link: ...
+   ```
+   ````
 
-The day's events are fetched, sorted by start time, formatted with the pattern and inserted at the
-cursor, wrapped in a fenced code block so the plugin can find its own block later:
+   If the note has no ```yandex-calendar block yet, the plugin inserts one at the cursor with the
+   default template shown above — edit its template lines to taste.
 
-````text
-```yandex-calendar
-- [ ] 10:00 - 11:00: Team sync
-	Description: ...
-	Event link: ...
-```
-````
-
-If there are no events for the day, nothing is inserted. The insert command always appends a new
-block at the cursor; use the refresh command to update an existing block in place.
+4. To update the events later, run **"Yandex Calendar Integration Remastered: Refresh events from
+   Yandex Calendar"** (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces
+   everything in the block except the template lines (lines containing `${...}`), or inserts a block
+   if none exists. If there are no events for the day, the block is left untouched.
 
 ### Event pattern
+
+The template lives in the ```yandex-calendar block itself: lines that contain `${...}` placeholders
+are template lines and are preserved on every refresh; all other lines are plugin-generated events
+and are replaced on refresh.
 
 Placeholders:
 
@@ -91,15 +108,13 @@ Placeholders:
 | `${description}` | description |
 | `${url}` | event link |
 
-Default pattern:
+Default template lines:
 
 ```text
 - [ ] ${timeStart} - ${timeEnd}: ${summary}
 	Description: ${description}
 	Event link: ${url}
 ```
-
-![Example of events inserted with the default pattern](<docs/imgs/Pasted image 20251125023331.png>)
 
 ## Testing
 
@@ -115,8 +130,10 @@ or set the timezone first.
 ## Known limitations
 
 - System read-only calendars (holidays, birthdays) are skipped — only user calendars are fetched.
-- The insert command never updates a previously inserted block — use the refresh command
-  (`Ctrl/Cmd+Shift+E`) to replace it in place.
+- Only the first ```yandex-calendar block in the note is used — keep one block per note.
+- Every template line must contain at least one `${...}` placeholder: lines without placeholders are
+  treated as generated events and replaced on refresh. Static text (headers, separators) belongs
+  outside the block.
 
 ## Security
 
