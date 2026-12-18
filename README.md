@@ -66,8 +66,8 @@ plugin.
    ```
    ````
 
-3. Run the command **"Yandex Calendar Integration Remastered: Insert event from Yandex Calendar at cursor
-   position"** from the command palette (`Ctrl/Cmd+P`), or bind it to a hotkey. The plugin fetches the
+3. Run the command **"Yandex Calendar Integration Remastered: Insert event template"** from the command
+   palette (`Ctrl/Cmd+P`), or bind it to a hotkey. The plugin fetches the
    day's events, sorts them by start time and fills them into the block below the template lines:
 
    ````text
@@ -82,12 +82,15 @@ plugin.
    ````
 
    If the note has no ```yandex-calendar block yet, the plugin inserts one at the cursor with the
-   default template shown above — edit its template lines to taste.
+   default template shown above — edit its template lines to taste. The command also works outside
+   daily notes: on the daily-note template file it inserts the block with the template lines only,
+   without fetching events.
 
-4. To update the events later, run **"Yandex Calendar Integration Remastered: Refresh events from
-   Yandex Calendar"** (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces
+4. To update the events later, run **"Yandex Calendar Integration Remastered: Refresh events"**
+   (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces
    everything in the block except the template lines (lines containing `${...}`), or inserts a block
-   if none exists. If there are no events for the day, the block is left untouched.
+   if none exists. If there are no events for the day, the plugin shows "No events for today" and
+   leaves the block untouched.
 
 ### Event pattern
 

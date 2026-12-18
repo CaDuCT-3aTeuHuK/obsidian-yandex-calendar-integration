@@ -75,11 +75,13 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
 
     async updateCalendarBlock(editor) {
         try {
-            if (!this.validateSecurityRequirements()) {
+            const templateLines = this.resolveTemplateLines(editor);
+            const events = await this.getEvents();
+
+            if (events === null) {
+                this.replaceCalendarBlock(editor, this.renderCalendarBlock(templateLines, []));
                 return;
             }
-
-            const events = await this.getEvents();
 
             if (events.length === 0) {
                 new Notice(UI_TEXT.notices.noEventsToday);
@@ -87,7 +89,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             }
 
             const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
-            const block = this.renderCalendarBlock(this.resolveTemplateLines(editor), sortedEvents);
+            const block = this.renderCalendarBlock(templateLines, sortedEvents);
             this.replaceCalendarBlock(editor, block);
         } catch (error) {
             console.error('Failed to update calendar block:', error);
@@ -132,15 +134,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
     renderCalendarBlock(templateLines, events) {
         const pattern = templateLines.join('\n');
         const eventsText = this.formatEventsByPattern(events, pattern).replace(/\n$/, '');
-        return `${CALENDAR_BLOCK_FENCE}\n${pattern}\n${eventsText}\n\`\`\`\n`;
-    }
-
-    validateSecurityRequirements() {
-        if (!this.secureSettings.hasStoredPassword()) {
-            new Notice(UI_TEXT.notices.noPasswordStored);
-            return false;
-        }
-        return true;
+        return `${CALENDAR_BLOCK_FENCE}\n${pattern}${eventsText ? `\n${eventsText}` : ''}\n\`\`\`\n`;
     }
 
     async getStoredPassword() {
@@ -150,17 +144,17 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
     }
 
     async getEvents() {
+        const date = this.dailyNotes.getDateFromActiveFile();
+
+        if (!date) {
+            return null;
+        }
+
         const email = this.settings.email;
         const password = await this.getStoredPassword();
 
         if (!email || !password) {
             new Notice(UI_TEXT.notices.credentialsNotConfigured);
-            return [];
-        }
-
-        const date = this.dailyNotes.getDateFromActiveFile();
-
-        if (!date) {
             return [];
         }
 

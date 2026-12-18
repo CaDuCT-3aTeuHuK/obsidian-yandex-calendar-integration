@@ -25,7 +25,6 @@ class DailyNoteService {
             const timestamp = dailyNotes.getCurrentFileDateTimestamp();
 
             if (timestamp === null || timestamp === undefined) {
-                new Notice(UI_TEXT.notices.notADailyNote);
                 return null;
             }
 
@@ -43,7 +42,6 @@ class DailyNoteService {
             .find(([, file]) => file.path === activeFile.path);
 
         if (!entry) {
-            new Notice(UI_TEXT.notices.notADailyNote);
             return null;
         }
 

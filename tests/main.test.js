@@ -378,7 +378,7 @@ test('DailyNoteService rejects file outside the daily notes folder', async () =>
     await plugin.initializePlugin();
 
     assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
-    assert.deepEqual(notices, ['This is not a daily note']);
+    assert.deepEqual(notices, []);
 });
 
 test('DailyNoteService rejects file unknown to the core plugin', async () => {
@@ -389,7 +389,7 @@ test('DailyNoteService rejects file unknown to the core plugin', async () => {
     await plugin.initializePlugin();
 
     assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
-    assert.deepEqual(notices, ['This is not a daily note']);
+    assert.deepEqual(notices, []);
 });
 
 test('DailyNoteService accepts single-digit M/D core format', async () => {
@@ -471,7 +471,7 @@ test('DailyNoteService rejects a non-daily-note file via the timestamp API', asy
     await plugin.initializePlugin();
 
     assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
-    assert.deepEqual(notices, ['This is not a daily note']);
+    assert.deepEqual(notices, []);
 });
 
 test('DailyNoteService notifies when the Daily Notes API is unknown', async () => {
@@ -729,7 +729,7 @@ test('fetchEvents lists calendars from the home collection and merges events fro
     assert.equal(calls.filter(call => call.method === 'REPORT').length, 2);
     assert.equal(events.length, 2);
     assert.deepEqual(events.map(event => event.calendar), ['Работа', 'Личное']);
-    assert.ok(notices.includes('Yandex Calendar returned events successfully'));
+    assert.ok(notices.includes('Yandex Calendar Remastered returned events successfully'));
 
     const reportCall = calls.find(call => call.method === 'REPORT');
     assert.equal(reportCall.headers.Depth, '1');
@@ -796,8 +796,8 @@ test('fetchEvents skips a failing calendar and returns the rest', async () => {
 
     assert.equal(events.length, 1);
     assert.equal(events[0].calendar, 'Личное');
-    assert.ok(notices.includes('Yandex Calendar request failed: network down'));
-    assert.ok(notices.includes('Yandex Calendar returned events successfully'));
+    assert.ok(notices.includes('Yandex Calendar Remastered request failed: network down'));
+    assert.ok(notices.includes('Yandex Calendar Remastered returned events successfully'));
 });
 
 test('fetchEvents throws when no user calendars are listed', async () => {
@@ -909,6 +909,49 @@ test('updateCalendarBlock reports failure instead of "No events for today" when 
     assert.equal(editor.getValue(), '```yandex-calendar\n- ${summary}\n```\n');
     assert.ok(notices.includes('Failed to update the calendar block'));
     assert.ok(!notices.includes('No events for today'));
+});
+
+test('updateCalendarBlock shows notices and leaves the block untouched when credentials are missing', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
+    });
+    await plugin.initializePlugin();
+
+    const editor = createEditor('```yandex-calendar\n- ${summary}\n```\n');
+    await plugin.updateCalendarBlock(editor);
+
+    assert.equal(editor.getValue(), '```yandex-calendar\n- ${summary}\n```\n');
+    assert.ok(notices.includes('Email or password not configured'));
+    assert.ok(notices.includes('No events for today'));
+});
+
+test('updateCalendarBlock inserts the template block into a non-daily note without fetching events', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: 'Шаблон', path: 'Templates/Шаблон.md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
+    });
+    await plugin.initializePlugin();
+
+    const editor = createEditor('Заметка\n', { line: 1, ch: 0 });
+    await plugin.updateCalendarBlock(editor);
+
+    assert.equal(editor.getValue(), 'Заметка\n```yandex-calendar\n- [ ] ${timeStart} - ${timeEnd}: ${summary}\n\tDescription: ${description}\n\tEvent link: ${url}\n```\n');
+    assert.deepEqual(notices, []);
+});
+
+test('updateCalendarBlock resets the block to template lines in a non-daily note', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: 'Шаблон', path: 'Templates/Шаблон.md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
+    });
+    await plugin.initializePlugin();
+
+    const editor = createEditor('```yandex-calendar\n- ${summary}\n- Вчерашнее\n```\n');
+    await plugin.updateCalendarBlock(editor);
+
+    assert.equal(editor.getValue(), '```yandex-calendar\n- ${summary}\n```\n');
+    assert.deepEqual(notices, []);
 });
 
 test('SecureSettings save, has, get and clear roundtrip', async () => {

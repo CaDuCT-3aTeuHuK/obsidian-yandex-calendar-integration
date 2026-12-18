@@ -4,6 +4,10 @@
 - Fetch failures are no longer misreported as "No events for today": real errors surface as "Failed to update the calendar block" with details in the console
 - CalDAV responses with HTTP status 400+ now raise an error
 - Added support for the Daily Notes plugin API reworked in Obsidian 1.10+ (fixed "getAllDailyNotes is not a function" on newer versions); older Obsidian versions keep working via fallback
+- The ```yandex-calendar block can now be inserted into any note, including the daily-note template file: outside a daily note the block is inserted or refreshed with template lines only, without fetching events
+- Removed the "This is not a daily note" notice; "No events for today" now appears only when a daily note has no events, and the block is left untouched
+- Block updates no longer require a stored password; credentials are still needed to fetch events in a daily note
+- Command names and notices now use "Yandex Calendar Remastered"; commands are "Insert event template" and "Refresh events"
 
 # 0.1.1
 
