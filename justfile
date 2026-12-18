@@ -1,6 +1,10 @@
 default:
     @just --list
 
+# Deploy to the local second_brain vault — for development purposes
+deploy-dev:
+    bash scripts/deploy-to-second-brain.sh
+
 # Install dependencies, including devDependencies even with NODE_ENV=production
 install:
     npm run setup
