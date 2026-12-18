@@ -7,17 +7,17 @@ class DailyNoteService {
         this.app = app;
     }
 
-    getDateFromActiveFile() {
+    getDateFromActiveFile(silent = false) {
         const activeFile = this.app.workspace.getActiveFile();
         const dailyNotes = this.getDailyNotesPlugin();
 
         if (!dailyNotes) {
-            new Notice(UI_TEXT.notices.dailyNotesPluginNotFound);
+            if (!silent) new Notice(UI_TEXT.notices.dailyNotesPluginNotFound);
             return null;
         }
 
         if (!activeFile) {
-            new Notice(UI_TEXT.notices.noActiveNote);
+            if (!silent) new Notice(UI_TEXT.notices.noActiveNote);
             return null;
         }
 
@@ -29,12 +29,12 @@ class DailyNoteService {
             }
 
             const date = new Date(timestamp);
-            new Notice(UI_TEXT.notices.noteDate(date.toLocaleDateString('en-US')));
+            if (!silent) new Notice(UI_TEXT.notices.noteDate(date.toLocaleDateString('en-US')));
             return date;
         }
 
         if (typeof dailyNotes.getAllDailyNotes !== 'function') {
-            new Notice(UI_TEXT.notices.dailyNotesApiUnsupported);
+            if (!silent) new Notice(UI_TEXT.notices.dailyNotesApiUnsupported);
             return null;
         }
 
@@ -49,11 +49,11 @@ class DailyNoteService {
         const parsed = window.moment(dateString, dailyNotes.getFormat(), true);
 
         if (!parsed.isValid()) {
-            new Notice(UI_TEXT.notices.noteDateUnknown);
+            if (!silent) new Notice(UI_TEXT.notices.noteDateUnknown);
             return null;
         }
 
-        new Notice(UI_TEXT.notices.noteDate(parsed.toDate().toLocaleDateString('en-US')));
+        if (!silent) new Notice(UI_TEXT.notices.noteDate(parsed.toDate().toLocaleDateString('en-US')));
         return parsed.toDate();
     }
 

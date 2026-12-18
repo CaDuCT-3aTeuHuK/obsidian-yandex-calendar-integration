@@ -1,6 +1,6 @@
 {
     "name": "obsidian-yandex-calendar-integration",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "private": true,
     "scripts": {
         "test": "TZ=Europe/Moscow node --test \"tests/**/*.test.js\"",

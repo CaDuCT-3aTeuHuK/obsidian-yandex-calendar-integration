@@ -11,13 +11,10 @@ const CALENDAR_BLOCK_FENCE = '```yandex-calendar';
 const CALENDAR_BLOCK_PATTERN = /```yandex-calendar[\s\S]*?```\n?/;
 const TEMPLATE_LINE_PATTERN = /\$\{[^}]*\}/;
 const COMMENT_LINE_PATTERN = /^\s*#/;
+const BLOCK_ERROR_PREFIX = 'Error: ';
 
 const DEFAULT_TEMPLATE_LINES = [
-    '- [ ] ${timeStart} - ${timeEnd}: ${summary}',
-    '\tDescription: ${description}',
-    '\tEvent link: ${url}',
-    '\tCalendar: ${calendar}',
-    '\t${dateStart} - ${dateEnd}'
+    '- [ ] \\[{calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}'
 ];
 
 const DEFAULT_COMMENT_LINES = [
@@ -55,6 +52,9 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             await this.loadSettings();
             this.addSettingTab(new YandexCalendarIntegrationSettingTab(this.app, this));
             this.registerCommands();
+            this.registerEvent(this.app.workspace.on('file-open', (file) => {
+                this.autoFillOnOpen(file).catch((error) => console.error('Failed to auto-update calendar block:', error));
+            }));
         } catch (error) {
             console.error('Failed to initialize plugin:', error);
             new Notice(UI_TEXT.notices.pluginInitFailed);
@@ -89,28 +89,45 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
     }
 
     async updateCalendarBlock(editor) {
-        try {
-            const templateLines = this.resolveTemplateLines(editor);
-            const commentLines = this.resolveCommentLines(editor);
-            const events = await this.getEvents();
+        const templateLines = this.resolveTemplateLines(editor);
+        const commentLines = this.resolveCommentLines(editor);
+        let events = [];
+        let errorText = '';
+        let noticeText = '';
 
-            if (events === null) {
+        try {
+            const result = await this.getEvents();
+
+            if (result === null) {
                 this.replaceCalendarBlock(editor, this.renderCalendarBlock(templateLines, [], commentLines));
                 return;
             }
 
-            if (events.length === 0) {
-                new Notice(UI_TEXT.notices.noEventsToday);
-                return;
+            if (result.error) {
+                errorText = result.error;
+                noticeText = result.error;
+            } else {
+                events = result.events;
             }
-
-            const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
-            const block = this.renderCalendarBlock(templateLines, sortedEvents, commentLines);
-            this.replaceCalendarBlock(editor, block);
         } catch (error) {
             console.error('Failed to update calendar block:', error);
-            new Notice(UI_TEXT.notices.updateFailed);
+            errorText = error.message || String(error);
+            noticeText = UI_TEXT.notices.updateFailed;
         }
+
+        if (errorText) {
+            new Notice(noticeText);
+            this.replaceCalendarBlock(editor, this.renderCalendarBlock(templateLines, [], commentLines, errorText));
+            return;
+        }
+
+        if (events.length === 0) {
+            new Notice(UI_TEXT.notices.noEventsToday);
+            return;
+        }
+
+        const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
+        this.replaceCalendarBlock(editor, this.renderCalendarBlock(templateLines, sortedEvents, commentLines));
     }
 
     resolveTemplateLines(editor) {
@@ -120,9 +137,16 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             return DEFAULT_TEMPLATE_LINES.slice();
         }
 
-        const body = match[0]
+        return this.templateLinesFromBody(this.extractBlockBody(match[0]));
+    }
+
+    extractBlockBody(blockText) {
+        return blockText
             .replace(/^```yandex-calendar\n?/, '')
             .replace(/```\n?$/, '');
+    }
+
+    templateLinesFromBody(body) {
         const templateLines = body.split('\n').filter(line => TEMPLATE_LINE_PATTERN.test(line) && !COMMENT_LINE_PATTERN.test(line));
 
         if (templateLines.length === 0) {
@@ -140,9 +164,10 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             return DEFAULT_COMMENT_LINES.slice();
         }
 
-        const body = match[0]
-            .replace(/^```yandex-calendar\n?/, '')
-            .replace(/```\n?$/, '');
+        return this.commentLinesFromBody(this.extractBlockBody(match[0]));
+    }
+
+    commentLinesFromBody(body) {
         return body.split('\n').filter(line => COMMENT_LINE_PATTERN.test(line));
     }
 
@@ -160,11 +185,12 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         editor.replaceRange(block, from, to);
     }
 
-    renderCalendarBlock(templateLines, events, commentLines = []) {
+    renderCalendarBlock(templateLines, events, commentLines = [], errorText = '') {
         const pattern = templateLines.join('\n');
         const eventsText = this.formatEventsByPattern(events, pattern).replace(/\n$/, '');
         const commentsText = commentLines.join('\n');
-        const staticText = [commentsText, eventsText].filter(text => text.length > 0).join('\n');
+        const errorLine = errorText ? `${BLOCK_ERROR_PREFIX}${errorText}` : '';
+        const staticText = [commentsText, eventsText, errorLine].filter(text => text.length > 0).join('\n');
         return `${CALENDAR_BLOCK_FENCE}\n${pattern}${staticText ? `\n${staticText}` : ''}\n\`\`\`\n`;
     }
 
@@ -185,11 +211,72 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         const password = await this.getStoredPassword();
 
         if (!email || !password) {
-            new Notice(UI_TEXT.notices.credentialsNotConfigured);
-            return [];
+            return { error: UI_TEXT.notices.credentialsNotConfigured };
         }
 
-        return await this.calendarClient.fetchEvents(email, password, date);
+        return { events: await this.calendarClient.fetchEvents(email, password, date) };
+    }
+
+    async autoFillOnOpen(file) {
+        if (!file || file.extension !== 'md') {
+            return;
+        }
+
+        const date = this.dailyNotes.getDateFromActiveFile(true);
+        if (!date) {
+            return;
+        }
+
+        const content = await this.app.vault.cachedRead(file);
+        const match = content.match(CALENDAR_BLOCK_PATTERN);
+        if (!match) {
+            return;
+        }
+
+        const body = this.extractBlockBody(match[0]);
+        const hasGeneratedLines = body.split('\n').some(line =>
+            line.trim().length > 0 && !TEMPLATE_LINE_PATTERN.test(line) && !COMMENT_LINE_PATTERN.test(line)
+        );
+        if (hasGeneratedLines) {
+            return;
+        }
+
+        let events = [];
+        let errorText = '';
+
+        try {
+            const email = this.settings.email;
+            const password = await this.getStoredPassword();
+
+            if (!email || !password) {
+                errorText = UI_TEXT.notices.credentialsNotConfigured;
+            } else {
+                events = await this.calendarClient.fetchEvents(email, password, date);
+            }
+        } catch (error) {
+            console.error('Failed to auto-update calendar block:', error);
+            errorText = error.message || String(error);
+        }
+
+        if (!errorText && events.length === 0) {
+            return;
+        }
+
+        const templateLines = this.templateLinesFromBody(body);
+        const commentLines = this.commentLinesFromBody(body);
+        const block = this.renderCalendarBlock(templateLines, events, commentLines, errorText);
+
+        await this.app.vault.process(file, (data) => {
+            const blockMatch = data.match(CALENDAR_BLOCK_PATTERN);
+            if (!blockMatch) {
+                return data;
+            }
+            return data.slice(0, blockMatch.index) + block + data.slice(blockMatch.index + blockMatch[0].length);
+        });
+
+        if (errorText) {
+            new Notice(UI_TEXT.notices.updateFailed);
+        }
     }
 
     formatEventsByPattern(events, pattern) {

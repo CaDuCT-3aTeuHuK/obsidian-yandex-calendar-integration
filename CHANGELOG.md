@@ -1,10 +1,14 @@
+# 0.2.1
+
+- Default template is now a single line using the calendar, url and time placeholders, followed by a `#` comment section describing every variable; `#` lines inside the block are preserved on refresh
+- Daily notes are filled automatically when opened (including notes just created from the daily-note template); fetch and configuration errors are written into the block next to a brief notice
+
 # 0.2.0
 
 - The ```yandex-calendar block can now be inserted into any note, including the daily-note template file: outside a daily note the block is inserted or refreshed with template lines only, without fetching events
 - Removed the "This is not a daily note" notice; "No events for today" now appears only when a daily note has no events, and the block is left untouched
 - Block updates no longer require a stored password; credentials are still needed to fetch events in a daily note
 - Command names and notices now use "Yandex Calendar Remastered"; commands are "Insert event template" and "Refresh events"
-- Default template now uses every placeholder and ships with a `#` comment section describing each variable; `#` lines inside the block are preserved on refresh
 
 # 0.1.2
 

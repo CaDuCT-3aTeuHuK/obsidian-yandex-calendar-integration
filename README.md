@@ -60,11 +60,7 @@ plugin.
 
    ````text
    ```yandex-calendar
-   - [ ] ${timeStart} - ${timeEnd}: ${summary}
-   	Description: ${description}
-   	Event link: ${url}
-   	Calendar: ${calendar}
-   	${dateStart} - ${dateEnd}
+   - [ ] \[${calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}
 
    # ${summary} - event title
    # ${calendar} - calendar name
@@ -103,6 +99,12 @@ plugin.
    lines, or inserts a block
    if none exists. If there are no events for the day, the plugin shows "No events for today" and
    leaves the block untouched.
+
+The block is also filled automatically: when a daily note opens whose block contains only template
+lines and `#` comments (no generated events yet), the plugin fetches the day's events and fills the
+block — this includes a note just created from the daily-note template, since Obsidian opens it
+right away. If the fetch fails, the plugin shows a brief notice and writes `Error: ...` into the
+block; it stays there until the next successful update. No events — the block is left as is.
 
 ### Event pattern
 
