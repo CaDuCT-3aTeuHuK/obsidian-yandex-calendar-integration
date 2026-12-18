@@ -33,7 +33,6 @@ class DailyNoteService {
             }
 
             const date = new Date(timestamp);
-            if (!silent) new Notice(UI_TEXT.notices.noteDate(date.toLocaleDateString('en-US')));
             return date;
         }
 
@@ -57,7 +56,6 @@ class DailyNoteService {
             return null;
         }
 
-        if (!silent) new Notice(UI_TEXT.notices.noteDate(parsed.toDate().toLocaleDateString('en-US')));
         return parsed.toDate();
     }
 

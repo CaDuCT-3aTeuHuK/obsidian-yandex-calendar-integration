@@ -3,13 +3,14 @@
 const UI_TEXT = {
     commands: {
         insertEvent: 'Insert event template',
-        refreshEvents: 'Refresh events'
+        refreshEvents: 'Update calendar'
     },
     notices: {
         pluginInitFailed: 'Failed to initialize Yandex Calendar Remastered plugin',
         credentialsNotConfigured: 'Email or password not configured',
         updateFailed: 'Failed to update the calendar block',
         noEventsToday: 'No events for today',
+        noCalendarBlock: 'No calendar block in this note',
         noTemplateInBlock: 'No template lines (${...}) found in the yandex-calendar block, using the default pattern',
         dailyNotesPluginNotFound: 'Daily Notes plugin not found',
         dailyNotesApiUnsupported: 'Daily Notes plugin version is not supported',
@@ -19,7 +20,6 @@ const UI_TEXT = {
         passwordEmpty: 'Please enter a password',
         passwordSaved: 'Password saved securely!',
         passwordCleared: 'Password cleared',
-        noteDate: (dateString) => `Note date: ${dateString}`,
         requestFailed: (message) => `Yandex Calendar Remastered request failed: ${message}`
     },
     settings: {
@@ -29,7 +29,6 @@ const UI_TEXT = {
         passwordIntro: 'Enter your Yandex Calendar Remastered ',
         appPasswordLink: 'app password',
         passwordName: 'Password',
-        passwordPlaceholder: 'Enter password',
         savePassword: 'Save Password',
         clearPassword: 'Clear Password'
     }

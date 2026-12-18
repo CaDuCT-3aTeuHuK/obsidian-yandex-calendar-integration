@@ -1,3 +1,10 @@
+# 0.3.0
+
+- App password moved to Obsidian's encrypted secretStorage (minAppVersion 1.11.5); the existing localStorage password is migrated automatically
+- "Refresh events" command renamed to "Update calendar": it no longer inserts a block and shows "No calendar block in this note" when the note has none
+- The block now reflects the fetch result: "No events for today" on success with zero events, "Error: ..." on failures, "Warning: failed to fetch from calendar: ..." when only some calendars respond; all calendars failing counts as an error
+- Removed the "Note date" notice on manual refreshes
+
 # 0.2.2
 
 - The daily-notes template file is no longer treated as a daily note: opening it doesn't trigger automatic updates, and the manual command keeps inserting the block without fetching events

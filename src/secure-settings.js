@@ -3,15 +3,24 @@
 class SecureSettings {
     constructor(plugin) {
         this.plugin = plugin;
-        this.serviceId = `yandex-calendar-${plugin.manifest.id}`;
+        this.secretId = 'yandex-calendar-integration-remastered-password';
+        this.legacyStorageKey = 'yandex-calendar-yandex-calendar-integration-remastered';
+    }
+
+    get secretStorage() {
+        return this.plugin.app.secretStorage ?? null;
     }
 
     async savePassword(password) {
         try {
-            if (this.plugin.app.saveLocalStorage) {
-                await this.plugin.app.saveLocalStorage(this.serviceId, password);
-                return true;
+            if (this.secretStorage) {
+                await this.secretStorage.setSecret(this.secretId, password);
+            } else if (this.plugin.app.saveLocalStorage) {
+                await this.plugin.app.saveLocalStorage(this.legacyStorageKey, password);
+            } else {
+                return false;
             }
+            return true;
         } catch (error) {
             console.error('Failed to save password:', error);
         }
@@ -20,9 +29,22 @@ class SecureSettings {
 
     async getPassword() {
         try {
-            if (this.plugin.app.loadLocalStorage) {
-                return await this.plugin.app.loadLocalStorage(this.serviceId);
+            if (this.secretStorage) {
+                const secret = await this.secretStorage.getSecret(this.secretId);
+                if (secret !== null) {
+                    return secret;
+                }
+
+                const legacy = await this.plugin.app.loadLocalStorage(this.legacyStorageKey);
+                if (legacy) {
+                    await this.secretStorage.setSecret(this.secretId, legacy);
+                    await this.plugin.app.saveLocalStorage(this.legacyStorageKey, null);
+                    return legacy;
+                }
+                return null;
             }
+
+            return await this.plugin.app.loadLocalStorage(this.legacyStorageKey);
         } catch (error) {
             console.error('Failed to load password:', error);
         }
@@ -30,14 +52,16 @@ class SecureSettings {
     }
 
     async hasStoredPassword() {
-        return this.getPassword().then(pwd => pwd !== null);
+        return (await this.getPassword()) !== null;
     }
 
     async clearPassword() {
         try {
+            if (this.secretStorage) {
+                await this.secretStorage.setSecret(this.secretId, null);
+            }
             if (this.plugin.app.saveLocalStorage) {
-                await this.plugin.app.saveLocalStorage(this.serviceId, null);
-                console.log('Cleared password via saveLocalStorage(null)');
+                await this.plugin.app.saveLocalStorage(this.legacyStorageKey, null);
             }
         } catch (error) {
             console.error('Failed to clear password:', error);

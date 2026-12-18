@@ -15,6 +15,7 @@ class YandexCalendarClient {
 
         const { start, end } = this.buildDateRange(date);
         const events = [];
+        const failures = [];
 
         for (const calendar of calendars) {
             try {
@@ -25,12 +26,17 @@ class YandexCalendarClient {
                 events.push(...this.parseCalendarEvents(data, calendar.name));
             } catch (error) {
                 console.error(`Failed to fetch events from calendar "${calendar.name}":`, error);
+                failures.push(calendar.name);
             }
+        }
+
+        if (failures.length === calendars.length) {
+            throw new Error('All calendars failed to respond');
         }
 
         new Notice(UI_TEXT.notices.requestSuccess);
         console.log('Parsed events: ', events);
-        return events;
+        return { events, failures };
     }
 
     async listCalendars(email, password) {

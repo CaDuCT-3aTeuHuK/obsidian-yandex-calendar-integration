@@ -43,14 +43,15 @@ class YandexCalendarIntegrationSettingTab extends obsidian.PluginSettingTab {
 
         let password = '';
 
-        new obsidian.Setting(containerEl)
+        const setting = new obsidian.Setting(containerEl)
             .setName(UI_TEXT.settings.passwordName)
-            .setDesc(linkContainer)
-            .addText(text => text
-                .setPlaceholder(UI_TEXT.settings.passwordPlaceholder)
-                .setValue('')
-                .onChange((value) => password = value)
-            )
+            .setDesc(linkContainer);
+
+        const secretInput = new obsidian.SecretComponent(this.app, setting.controlEl);
+        secretInput.onChange((value) => password = value);
+        secretInput.setValue('');
+
+        setting
             .addButton(button => button
                 .setButtonText(UI_TEXT.settings.savePassword)
                 .setCta()

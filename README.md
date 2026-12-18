@@ -23,13 +23,13 @@ src/
   ├─ yandex-calendar-client.js  CalDAV discovery (PROPFIND) and REPORT to caldav.yandex.ru, iCalendar parsing
   ├─ calendar-event-dto.js      event model + template formatting
   ├─ settings-tab.js            settings UI
-  ├─ secure-settings.js         app password in app.saveLocalStorage
+  ├─ secure-settings.js         app password in app.secretStorage
   └─ ui-text.js                 all user-facing strings (labels, notices, command names)
 ```
 
 ## Prerequisites
 
-- Obsidian `1.8.0` or newer with the core **Daily notes** plugin enabled and configured (folder +
+- Obsidian `1.11.5` or newer with the core **Daily notes** plugin enabled and configured (folder +
   date format).
 - A Yandex account with calendar access and an
   [app password](https://id.yandex.ru/security/app-passwords) (account passwords are not accepted).
@@ -53,7 +53,7 @@ plugin.
 ## Usage
 
 1. Open the plugin settings: set the **Email** used for the calendar, paste the app password and
-   press **Save Password** (stored via Obsidian's `app.saveLocalStorage`).
+   press **Save Password** (stored via Obsidian's encrypted `secretStorage`).
 2. Put a ```yandex-calendar block with template lines into the daily note — or into the daily-note
    template file, so every new daily note gets it. Every template line must contain at least one
    `${...}` placeholder:
@@ -93,18 +93,21 @@ plugin.
    daily notes: on the daily-note template file it inserts the block with the template lines only,
    without fetching events.
 
-4. To update the events later, run **"Yandex Calendar Integration Remastered: Refresh events"**
+4. To update the events later, run **"Yandex Calendar Integration Remastered: Update calendar"**
    (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces
    everything in the block except the template lines (lines containing `${...}`) and `#` comment
-   lines, or inserts a block
-   if none exists. If there are no events for the day, the plugin shows "No events for today" and
-   leaves the block untouched.
+   lines. If the note has no ```yandex-calendar block, the plugin shows "No calendar block in this
+   note" and inserts nothing. If there are no events for the day, the plugin shows "No events for
+   today" and writes that line into the block; if only some calendars respond, the block gets a
+   `Warning: failed to fetch from calendar: ...` line.
 
 The block is also filled automatically: when a daily note opens whose block contains only template
 lines and `#` comments (no generated events yet), the plugin fetches the day's events and fills the
 block — this includes a note just created from the daily-note template, since Obsidian opens it
 right away. If the fetch fails, the plugin shows a brief notice and writes `Error: ...` into the
-block; it stays there until the next successful update. No events — the block is left as is.
+block; it stays there until the next successful update. No events — the block gets a "No events
+for today" line and is re-checked on the next open. If only some calendars respond, the block gets
+a `Warning: failed to fetch from calendar: ...` line.
 
 ### Event pattern
 
@@ -151,11 +154,15 @@ or set the timezone first.
 - Every template line must contain at least one `${...}` placeholder: lines without placeholders are
   treated as generated events and replaced on refresh. Static text belongs outside the block or in
   `#` comment lines.
+- Long iCalendar fields that span multiple folded lines (RFC 5545 line folding) are only partially
+  parsed: continuations of `DESCRIPTION` and `SUMMARY` are dropped.
+- A ```yandex-calendar block inside a larger code fence (for example, in a note documenting the
+  plugin) will be rewritten like a regular block.
 
 ## Security
 
-- The app password is stored via Obsidian's `app.saveLocalStorage`; the plugin never writes it to a
-  file.
+- The app password is stored via Obsidian's encrypted `secretStorage` (Obsidian 1.11.5+); the
+  plugin never writes it to a file.
 - All requests go over HTTPS with Basic auth.
 - The plugin only reads user calendars via CalDAV.
 
