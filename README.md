@@ -63,6 +63,17 @@ plugin.
    - [ ] ${timeStart} - ${timeEnd}: ${summary}
    	Description: ${description}
    	Event link: ${url}
+   	Calendar: ${calendar}
+   	${dateStart} - ${dateEnd}
+
+   # ${summary} - event title
+   # ${calendar} - calendar name
+   # ${timeStart} - start time (HH:mm)
+   # ${timeEnd} - end time (HH:mm)
+   # ${dateStart} - full start date and time
+   # ${dateEnd} - full end date and time
+   # ${description} - event description
+   # ${url} - link to the event
    ```
    ````
 
@@ -88,15 +99,16 @@ plugin.
 
 4. To update the events later, run **"Yandex Calendar Integration Remastered: Refresh events"**
    (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces
-   everything in the block except the template lines (lines containing `${...}`), or inserts a block
+   everything in the block except the template lines (lines containing `${...}`) and `#` comment
+   lines, or inserts a block
    if none exists. If there are no events for the day, the plugin shows "No events for today" and
    leaves the block untouched.
 
 ### Event pattern
 
 The template lives in the ```yandex-calendar block itself: lines that contain `${...}` placeholders
-are template lines and are preserved on every refresh; all other lines are plugin-generated events
-and are replaced on refresh.
+are template lines and are preserved on every refresh; lines starting with `#` are comments,
+preserved verbatim; all other lines are plugin-generated events and are replaced on refresh.
 
 Placeholders:
 
@@ -135,8 +147,8 @@ or set the timezone first.
 - System read-only calendars (holidays, birthdays) are skipped — only user calendars are fetched.
 - Only the first ```yandex-calendar block in the note is used — keep one block per note.
 - Every template line must contain at least one `${...}` placeholder: lines without placeholders are
-  treated as generated events and replaced on refresh. Static text (headers, separators) belongs
-  outside the block.
+  treated as generated events and replaced on refresh. Static text belongs outside the block or in
+  `#` comment lines.
 
 ## Security
 

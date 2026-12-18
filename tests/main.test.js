@@ -318,7 +318,9 @@ test('resolveTemplateLines falls back to the default template when the block has
     assert.deepEqual(lines, [
         '- [ ] ${timeStart} - ${timeEnd}: ${summary}',
         '\tDescription: ${description}',
-        '\tEvent link: ${url}'
+        '\tEvent link: ${url}',
+        '\tCalendar: ${calendar}',
+        '\t${dateStart} - ${dateEnd}'
     ]);
     assert.deepEqual(notices, ['No template lines (${...}) found in the yandex-calendar block, using the default pattern']);
 });
@@ -330,7 +332,7 @@ test('resolveTemplateLines returns the default template silently when the note h
     const editor = createEditor('Заметка без блока\n');
     const lines = plugin.resolveTemplateLines(editor);
 
-    assert.equal(lines.length, 3);
+    assert.equal(lines.length, 5);
     assert.ok(lines[0].includes('${summary}'));
     assert.equal(notices.length, 0);
 });
@@ -936,8 +938,27 @@ test('updateCalendarBlock inserts the template block into a non-daily note witho
     const editor = createEditor('Заметка\n', { line: 1, ch: 0 });
     await plugin.updateCalendarBlock(editor);
 
-    assert.equal(editor.getValue(), 'Заметка\n```yandex-calendar\n- [ ] ${timeStart} - ${timeEnd}: ${summary}\n\tDescription: ${description}\n\tEvent link: ${url}\n```\n');
+    assert.equal(editor.getValue(), 'Заметка\n```yandex-calendar\n- [ ] ${timeStart} - ${timeEnd}: ${summary}\n\tDescription: ${description}\n\tEvent link: ${url}\n\tCalendar: ${calendar}\n\t${dateStart} - ${dateEnd}\n\n# ${summary} - event title\n# ${calendar} - calendar name\n# ${timeStart} - start time (HH:mm)\n# ${timeEnd} - end time (HH:mm)\n# ${dateStart} - full start date and time\n# ${dateEnd} - full end date and time\n# ${description} - event description\n# ${url} - link to the event\n```\n');
     assert.deepEqual(notices, []);
+});
+
+test('updateCalendarBlock keeps comment lines verbatim and renders them once', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
+    });
+    await plugin.initializePlugin();
+    await plugin.secureSettings.savePassword('secret');
+    plugin.settings.email = 'user@ya.ru';
+
+    plugin.calendarClient.fetchEvents = async () => [
+        plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T100000', 'Работа')
+    ];
+
+    const editor = createEditor('```yandex-calendar\n- ${summary}\n\n# ${summary} - event title\n```\n');
+    await plugin.updateCalendarBlock(editor);
+
+    assert.equal(editor.getValue(), '```yandex-calendar\n- ${summary}\n# ${summary} - event title\n- Созвон\n```\n');
 });
 
 test('updateCalendarBlock resets the block to template lines in a non-daily note', async () => {
