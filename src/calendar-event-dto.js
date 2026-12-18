@@ -12,8 +12,11 @@ class CalendarEventDto {
         this.calendar = calendar;
     }
 
-    formatByPatternEvent(pattern) {
+    formatByPatternEvent(pattern, urlLabel = 'link') {
         return pattern.replace(/\${(.*?)}/g, (match, key) => {
+            if (key === 'url') {
+                return this.url ? `[${urlLabel}](${this.url})` : '';
+            }
             return this.hasOwnProperty(key) && this[key] ? this[key] : '';
         });
     }

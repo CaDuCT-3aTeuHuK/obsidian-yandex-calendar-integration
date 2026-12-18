@@ -1,3 +1,9 @@
+# 1.0.0
+
+- Daily notes are filled exactly once, when they are created: the ```yandex-calendar block is replaced by plain event lines without a code fence
+- "Update calendar" command removed (deprecated); events are no longer re-fetched on demand
+- ${url} now renders as an Obsidian markdown link; the link label is configurable in the settings (default "link")
+
 # 0.3.1
 
 - Calendars are now configured as a list of iCal export links in the plugin settings; CalDAV, email and app password storage are gone

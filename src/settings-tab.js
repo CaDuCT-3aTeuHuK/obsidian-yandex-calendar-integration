@@ -13,7 +13,22 @@ class YandexCalendarIntegrationSettingTab extends obsidian.PluginSettingTab {
         const { containerEl } = this;
 
         containerEl.empty();
+        this.renderUrlLabelSetting(containerEl);
         this.renderCalendarsSetting(containerEl);
+    }
+
+    renderUrlLabelSetting(containerEl) {
+        new obsidian.Setting(containerEl)
+            .setName(UI_TEXT.settings.urlLabelName)
+            .setDesc(UI_TEXT.settings.urlLabelDesc)
+            .addText(text => text
+                .setPlaceholder(UI_TEXT.settings.urlLabelPlaceholder)
+                .setValue(this.plugin.settings.urlLabel)
+                .onChange(async (value) => {
+                    this.plugin.settings.urlLabel = value;
+                    await this.plugin.saveSettings();
+                })
+            );
     }
 
     renderCalendarsSetting(containerEl) {

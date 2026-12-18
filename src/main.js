@@ -14,7 +14,7 @@ const BLOCK_ERROR_PREFIX = 'Error: ';
 const BLOCK_WARNING_PREFIX = 'Warning: failed to fetch from calendar: ';
 
 const DEFAULT_TEMPLATE_LINES = [
-    '- [ ] \\[${calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}'
+    '- [ ] \\[${calendar}] | ${timeStart} – ${timeEnd}: ${summary} ${url}'
 ];
 
 const DEFAULT_COMMENT_LINES = [
@@ -30,7 +30,8 @@ const DEFAULT_COMMENT_LINES = [
 ];
 
 const DEFAULT_SETTINGS = {
-    calendars: []
+    calendars: [],
+    urlLabel: 'link'
 }
 
 class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
@@ -64,16 +65,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             id: 'insert-event-from-yandex-calendar-at-cursor',
             name: UI_TEXT.commands.insertEvent,
             editorCallback: (editor) => {
-                this.updateCalendarBlock(editor);
-            }
-        });
-
-        this.addCommand({
-            id: 'refresh-events-from-yandex-calendar',
-            name: UI_TEXT.commands.refreshEvents,
-            hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'E' }],
-            editorCallback: (editor) => {
-                this.updateCalendarBlock(editor, { insertWhenMissing: false });
+                this.insertCalendarTemplate(editor);
             }
         });
     }
@@ -86,55 +78,10 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         await this.saveData(this.settings)
     }
 
-    async updateCalendarBlock(editor, { insertWhenMissing = true } = {}) {
-        if (!insertWhenMissing && !editor.getValue().match(CALENDAR_BLOCK_PATTERN)) {
-            new Notice(UI_TEXT.notices.noCalendarBlock);
-            return;
-        }
-
+    insertCalendarTemplate(editor) {
         const templateLines = this.resolveTemplateLines(editor);
         const commentLines = this.resolveCommentLines(editor);
-        let events = [];
-        let extraLines = [];
-        let noticeText = '';
-
-        try {
-            const result = await this.getEvents();
-
-            if (result === null) {
-                this.replaceCalendarBlock(editor, this.renderCalendarBlock(templateLines, [], commentLines));
-                return;
-            }
-
-            if (result.error) {
-                extraLines.push(`${BLOCK_ERROR_PREFIX}${result.error}`);
-                noticeText = result.error;
-            } else {
-                events = result.events;
-                if (result.failures.length > 0) {
-                    extraLines.push(`${BLOCK_WARNING_PREFIX}${result.failures.join(', ')}`);
-                }
-            }
-        } catch (error) {
-            console.error('Failed to update calendar block:', error);
-            extraLines.push(`${BLOCK_ERROR_PREFIX}${error.message || String(error)}`);
-            noticeText = UI_TEXT.notices.updateFailed;
-        }
-
-        if (extraLines.some(line => line.startsWith(BLOCK_ERROR_PREFIX))) {
-            new Notice(noticeText);
-            this.replaceCalendarBlock(editor, this.renderCalendarBlock(templateLines, [], commentLines, extraLines));
-            return;
-        }
-
-        if (events.length === 0) {
-            new Notice(UI_TEXT.notices.noEventsToday);
-            this.replaceCalendarBlock(editor, this.renderCalendarBlock(templateLines, [], commentLines, [UI_TEXT.notices.noEventsToday, ...extraLines]));
-            return;
-        }
-
-        const sortedEvents = events.sort((a, b) => a.dateStart.getTime() - b.dateStart.getTime());
-        this.replaceCalendarBlock(editor, this.renderCalendarBlock(templateLines, sortedEvents, commentLines, extraLines));
+        this.replaceCalendarBlock(editor, this.renderCalendarBlock(templateLines, [], commentLines));
     }
 
     resolveTemplateLines(editor) {
@@ -201,21 +148,6 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         return `${CALENDAR_BLOCK_FENCE}\n${pattern}${staticText ? `\n${staticText}` : ''}\n\`\`\`\n`;
     }
 
-    async getEvents() {
-        const date = this.dailyNotes.getDateFromActiveFile();
-
-        if (!date) {
-            return null;
-        }
-
-        if (this.settings.calendars.length === 0) {
-            return { error: UI_TEXT.notices.noCalendarsConfigured };
-        }
-
-        const { events, failures } = await this.calendarClient.fetchEvents(this.settings.calendars, date);
-        return { events, failures };
-    }
-
     async autoFillOnOpen(file) {
         if (!file || file.extension !== 'md') {
             return;
@@ -235,16 +167,15 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         const body = this.extractBlockBody(match[0]);
         const hasGeneratedLines = body.split('\n').some(line => {
             const trimmed = line.trim();
-            return trimmed.length > 0 && trimmed !== UI_TEXT.notices.noEventsToday
-                && !TEMPLATE_LINE_PATTERN.test(line) && !COMMENT_LINE_PATTERN.test(line);
+            return trimmed.length > 0 && !TEMPLATE_LINE_PATTERN.test(line) && !COMMENT_LINE_PATTERN.test(line);
         });
         if (hasGeneratedLines) {
             return;
         }
 
         let events = [];
-        let extraLines = [];
         let errorText = '';
+        let failures = [];
 
         try {
             if (this.settings.calendars.length === 0) {
@@ -252,31 +183,39 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             } else {
                 const result = await this.calendarClient.fetchEvents(this.settings.calendars, date);
                 events = result.events;
-                if (result.failures.length > 0) {
-                    extraLines.push(`${BLOCK_WARNING_PREFIX}${result.failures.join(', ')}`);
-                }
+                failures = result.failures;
             }
         } catch (error) {
             console.error('Failed to auto-update calendar block:', error);
             errorText = error.message || String(error);
         }
 
+        const lines = [];
+
         if (errorText) {
-            extraLines.push(`${BLOCK_ERROR_PREFIX}${errorText}`);
-        } else if (events.length === 0) {
-            extraLines.push(UI_TEXT.notices.noEventsToday);
+            lines.push(`${BLOCK_ERROR_PREFIX}${errorText}`);
+        } else {
+            const pattern = this.templateLinesFromBody(body).join('\n');
+            const eventsText = this.formatEventsByPattern(events, pattern, this.settings.urlLabel).replace(/\n$/, '');
+            if (eventsText) {
+                lines.push(...eventsText.split('\n'));
+            }
+            if (failures.length > 0) {
+                lines.push(`${BLOCK_WARNING_PREFIX}${failures.join(', ')}`);
+            }
+            if (events.length === 0 && failures.length === 0) {
+                lines.push(UI_TEXT.notices.noEventsToday);
+            }
         }
 
-        const templateLines = this.templateLinesFromBody(body);
-        const commentLines = this.commentLinesFromBody(body);
-        const block = this.renderCalendarBlock(templateLines, events, commentLines, extraLines);
+        const replacement = lines.join('\n') + '\n';
 
         await this.app.vault.process(file, (data) => {
             const blockMatch = data.match(CALENDAR_BLOCK_PATTERN);
             if (!blockMatch) {
                 return data;
             }
-            return data.slice(0, blockMatch.index) + block + data.slice(blockMatch.index + blockMatch[0].length);
+            return data.slice(0, blockMatch.index) + replacement + data.slice(blockMatch.index + blockMatch[0].length);
         });
 
         if (errorText) {
@@ -284,10 +223,10 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         }
     }
 
-    formatEventsByPattern(events, pattern) {
+    formatEventsByPattern(events, pattern, urlLabel = 'link') {
         let patternFormattedEvents = '';
         for (let event of events) {
-            let formatText = event.formatByPatternEvent(pattern);
+            let formatText = event.formatByPatternEvent(pattern, urlLabel);
             patternFormattedEvents = patternFormattedEvents + formatText + '\n';
         }
         return patternFormattedEvents;

@@ -71,18 +71,13 @@ plugin.
    ```
    ````
 
-3. Run the command **"Yandex Calendar Integration Remastered: Insert event template"** from the command
-   palette (`Ctrl/Cmd+P`), or bind it to a hotkey. The plugin fetches the
-   day's events, sorts them by start time and fills them into the block below the template lines:
+3. Run the command **"Yandex Calendar Integration Remastered: Insert event template"** from the
+   command palette (`Ctrl/Cmd+P`), or bind it to a hotkey: the plugin inserts the block with the
+   template lines at the cursor. Put the block into the daily-note template file, so every new
+   daily note gets it.
 
    ````text
-   ```yandex-calendar
-   - [ ] ${timeStart} - ${timeEnd}: ${summary}
-   	Description: ${description}
-   	Event link: ${url}
-   - [ ] 10:00 - 11:00: Team sync
-   	Description: ...
-   	Event link: ...
+   - [ ] \[Main] | 10:00 – 11:00: Team sync [link](https://calendar.yandex.ru/event/123)
    ```
    ````
 
@@ -91,21 +86,17 @@ plugin.
    daily notes: on the daily-note template file it inserts the block with the template lines only,
    without fetching events.
 
-4. To update the events later, run **"Yandex Calendar Integration Remastered: Update calendar"**
-   (default hotkey `Ctrl/Cmd+Shift+E`): it re-fetches the day's events and replaces
-   everything in the block except the template lines (lines containing `${...}`) and `#` comment
-   lines. If the note has no ```yandex-calendar block, the plugin shows "No calendar block in this
-   note" and inserts nothing. If there are no events for the day, the plugin shows "No events for
-   today" and writes that line into the block; if only some calendars respond, the block gets a
-   `Warning: failed to fetch from calendar: ...` line.
+4. That's it — events are fetched exactly once, when the daily note is created: the plugin replaces
+   the ```yandex-calendar block with plain event lines (no code fence). If the fetch fails, an
+   `Error: ...` line is written instead; with no events the note gets "No events for today"; if only
+   some calendars respond, a `Warning: failed to fetch from calendar: ...` line is added. The
+   "Update calendar" command is removed (deprecated) — re-create the note to refetch.
 
-The block is also filled automatically: when a daily note opens whose block contains only template
-lines and `#` comments (no generated events yet), the plugin fetches the day's events and fills the
-block — this includes a note just created from the daily-note template, since Obsidian opens it
-right away. If the fetch fails, the plugin shows a brief notice and writes `Error: ...` into the
-block; it stays there until the next successful update. No events — the block gets a "No events
-for today" line and is re-checked on the next open. If only some calendars respond, the block gets
-a `Warning: failed to fetch from calendar: ...` line.
+The block is filled automatically when a daily note opens whose block still contains only template
+lines and `#` comments — this includes a note just created from the daily-note template, since
+Obsidian opens it right away. The fenced block is then replaced by plain lines, so the note keeps
+no ```yandex-calendar fence. Also set the **Link label** in the settings: `${url}` is rendered as
+an Obsidian link `[label](url)`, the default label is "link".
 
 ### Event pattern
 
