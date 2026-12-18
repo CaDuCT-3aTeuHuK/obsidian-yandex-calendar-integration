@@ -14,7 +14,7 @@ const COMMENT_LINE_PATTERN = /^\s*#/;
 const BLOCK_ERROR_PREFIX = 'Error: ';
 
 const DEFAULT_TEMPLATE_LINES = [
-    '- [ ] \\[{calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}'
+    '- [ ] \\[${calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}'
 ];
 
 const DEFAULT_COMMENT_LINES = [

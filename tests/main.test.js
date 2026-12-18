@@ -318,7 +318,7 @@ test('resolveTemplateLines falls back to the default template when the block has
     const editor = createEditor('```yandex-calendar\n- Вчерашнее событие\n```\n');
     const lines = plugin.resolveTemplateLines(editor);
 
-    assert.deepEqual(lines, ['- [ ] \\[{calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}']);
+    assert.deepEqual(lines, ['- [ ] \\[${calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}']);
     assert.deepEqual(notices, ['No template lines (${...}) found in the yandex-calendar block, using the default pattern']);
 });
 
@@ -332,6 +332,22 @@ test('resolveTemplateLines returns the default template silently when the note h
     assert.equal(lines.length, 1);
     assert.ok(lines[0].includes('${summary}'));
     assert.equal(notices.length, 0);
+});
+
+test('the default template substitutes every placeholder per event', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    const [templateLine] = plugin.resolveTemplateLines(createEditor('Заметка\n'));
+    const event = plugin.calendarClient.parseEvent(
+        'SUMMARY:Созвон\nDTSTART:20250115T100000\nDTEND:20250115T110000\nURL:https://calendar.yandex.ru/event/1',
+        'Работа'
+    );
+
+    assert.equal(
+        event.formatByPatternEvent(templateLine),
+        '- [ ] \\[Работа] (https://calendar.yandex.ru/event/1) | 10:00 – 11:00: Созвон'
+    );
 });
 
 test('replaceCalendarBlock replaces existing fenced block in place', async () => {
@@ -868,7 +884,7 @@ test('updateCalendarBlock inserts a default template block at the cursor when th
     const editor = createEditor('Заметка\n', { line: 1, ch: 0 });
     await plugin.updateCalendarBlock(editor);
 
-    assert.ok(editor.getValue().startsWith('Заметка\n```yandex-calendar\n- [ ] \\[{calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}\n'));
+    assert.ok(editor.getValue().startsWith('Заметка\n```yandex-calendar\n- [ ] \\[${calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}\n'));
 });
 
 test('updateCalendarBlock leaves the note unchanged when there are no events', async () => {
@@ -935,7 +951,7 @@ test('updateCalendarBlock inserts the template block into a non-daily note witho
     const editor = createEditor('Заметка\n', { line: 1, ch: 0 });
     await plugin.updateCalendarBlock(editor);
 
-    assert.equal(editor.getValue(), 'Заметка\n```yandex-calendar\n- [ ] \\[{calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}\n\n# ${summary} - event title\n# ${calendar} - calendar name\n# ${timeStart} - start time (HH:mm)\n# ${timeEnd} - end time (HH:mm)\n# ${dateStart} - full start date and time\n# ${dateEnd} - full end date and time\n# ${description} - event description\n# ${url} - link to the event\n```\n');
+    assert.equal(editor.getValue(), 'Заметка\n```yandex-calendar\n- [ ] \\[${calendar}] (${url}) | ${timeStart} – ${timeEnd}: ${summary}\n\n# ${summary} - event title\n# ${calendar} - calendar name\n# ${timeStart} - start time (HH:mm)\n# ${timeEnd} - end time (HH:mm)\n# ${dateStart} - full start date and time\n# ${dateEnd} - full end date and time\n# ${description} - event description\n# ${url} - link to the event\n```\n');
     assert.deepEqual(notices, []);
 });
 
