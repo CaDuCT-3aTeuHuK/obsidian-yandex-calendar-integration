@@ -13,64 +13,53 @@ class YandexCalendarIntegrationSettingTab extends obsidian.PluginSettingTab {
         const { containerEl } = this;
 
         containerEl.empty();
-
-        this.renderEmailSetting(containerEl);
-        this.renderPasswordInput(containerEl);
+        this.renderCalendarsSetting(containerEl);
     }
 
-    renderEmailSetting(containerEl) {
+    renderCalendarsSetting(containerEl) {
         new obsidian.Setting(containerEl)
-            .setName(UI_TEXT.settings.emailName)
-            .setDesc(UI_TEXT.settings.emailDesc)
-            .addText((text) => text
-                .setPlaceholder(UI_TEXT.settings.emailPlaceholder)
-                .setValue(this.plugin.settings.email)
-                .onChange(async (value) => {
-                    this.plugin.settings.email = value;
+            .setName(UI_TEXT.settings.calendarsName)
+            .setDesc(UI_TEXT.settings.calendarsDesc);
+
+        this.plugin.settings.calendars.forEach((calendar, index) => {
+            this.renderCalendarRow(containerEl, index);
+        });
+
+        new obsidian.Setting(containerEl)
+            .addButton(button => button
+                .setButtonText(UI_TEXT.settings.addCalendar)
+                .setCta()
+                .onClick(async () => {
+                    this.plugin.settings.calendars.push({ name: '', url: '' });
                     await this.plugin.saveSettings();
+                    this.display();
                 })
             );
     }
 
-    renderPasswordInput(containerEl) {
-        const linkContainer = containerEl.createDiv();
-        linkContainer.appendText(UI_TEXT.settings.passwordIntro);
-
-        const linkElement = document.createElement('a');
-        linkElement.href = 'https://id.yandex.ru/security/app-passwords';
-        linkElement.textContent = UI_TEXT.settings.appPasswordLink;
-        linkContainer.appendChild(linkElement);
-
-        let password = '';
-
-        const setting = new obsidian.Setting(containerEl)
-            .setName(UI_TEXT.settings.passwordName)
-            .setDesc(linkContainer);
-
-        const secretInput = new obsidian.SecretComponent(this.app, setting.controlEl);
-        secretInput.onChange((value) => password = value);
-        secretInput.setValue('');
-
-        setting
-            .addButton(button => button
-                .setButtonText(UI_TEXT.settings.savePassword)
-                .setCta()
-                .onClick(async () => {
-                    if (!password) {
-                        new Notice(UI_TEXT.notices.passwordEmpty);
-                        return;
-                    }
-
-                    await this.plugin.secureSettings.savePassword(password);
-                    new Notice(UI_TEXT.notices.passwordSaved);
-                    this.display();
+    renderCalendarRow(containerEl, index) {
+        new obsidian.Setting(containerEl)
+            .addText(text => text
+                .setPlaceholder(UI_TEXT.settings.calendarNamePlaceholder)
+                .setValue(this.plugin.settings.calendars[index].name)
+                .onChange(async (value) => {
+                    this.plugin.settings.calendars[index].name = value;
+                    await this.plugin.saveSettings();
                 })
-            ).addButton(button => button
-                .setButtonText(UI_TEXT.settings.clearPassword)
-                .setCta()
+            )
+            .addText(text => text
+                .setPlaceholder(UI_TEXT.settings.calendarUrlPlaceholder)
+                .setValue(this.plugin.settings.calendars[index].url)
+                .onChange(async (value) => {
+                    this.plugin.settings.calendars[index].url = value;
+                    await this.plugin.saveSettings();
+                })
+            )
+            .addButton(button => button
+                .setButtonText(UI_TEXT.settings.removeCalendar)
                 .onClick(async () => {
-                    this.plugin.secureSettings.clearPassword();
-                    new Notice(UI_TEXT.notices.passwordCleared);
+                    this.plugin.settings.calendars.splice(index, 1);
+                    await this.plugin.saveSettings();
                     this.display();
                 })
             );

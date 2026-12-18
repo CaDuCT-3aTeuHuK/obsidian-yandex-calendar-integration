@@ -1,203 +1,54 @@
 'use strict';
 
 const CalendarEventDto = require('./calendar-event-dto');
-const UI_TEXT = require('./ui-text');
-
-const CALDAV_ORIGIN = 'https://caldav.yandex.ru';
 
 class YandexCalendarClient {
-    async fetchEvents(email, password, date) {
-        const calendars = await this.listCalendars(email, password);
-
-        if (calendars.length === 0) {
-            throw new Error('No user calendars found');
-        }
-
+    async fetchEvents(calendars, date) {
         const { start, end } = this.buildDateRange(date);
         const events = [];
         const failures = [];
 
         for (const calendar of calendars) {
             try {
-                const data = await this.makeRequest(
-                    email, password, 'REPORT', calendar.href,
-                    this.buildCalendarQuery(start, end), '1'
-                );
-                events.push(...this.parseCalendarEvents(data, calendar.name));
+                const response = await requestUrl({ url: calendar.url });
+
+                if (response.status >= 400) {
+                    throw new Error(`Request returned HTTP ${response.status}`);
+                }
+
+                const dayEvents = this.parseCalendarEvents(response.text, calendar.name)
+                    .filter(event => event.dateStart >= start && event.dateStart < end);
+                events.push(...dayEvents);
             } catch (error) {
                 console.error(`Failed to fetch events from calendar "${calendar.name}":`, error);
                 failures.push(calendar.name);
             }
         }
 
-        if (failures.length === calendars.length) {
+        if (calendars.length > 0 && failures.length === calendars.length) {
             throw new Error('All calendars failed to respond');
         }
 
-        new Notice(UI_TEXT.notices.requestSuccess);
-        console.log('Parsed events: ', events);
         return { events, failures };
-    }
-
-    async listCalendars(email, password) {
-        const home = `${CALDAV_ORIGIN}/calendars/${email}/`;
-        const data = await this.makeRequest(email, password, 'PROPFIND', home, this.buildCalendarListQuery(), '1');
-        return this.parseCalendarList(data);
-    }
-
-    resolveHref(href) {
-        const trimmed = String(href).trim();
-
-        if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
-            return trimmed;
-        }
-
-        return CALDAV_ORIGIN + (trimmed.startsWith('/') ? trimmed : '/' + trimmed);
-    }
-
-    async makeRequest(email, password, method, url, body, depth = '1') {
-        try {
-            const response = await requestUrl({
-                url,
-                method,
-                headers: {
-                    'Authorization': `Basic ${btoa(`${email}:${password}`)}`,
-                    'Content-Type': 'application/xml',
-                    'Depth': depth
-                },
-                body
-            });
-
-            if (response.status >= 400) {
-                throw new Error(`CalDAV request returned HTTP ${response.status}`);
-            }
-
-            return response.text;
-        } catch (error) {
-            console.error('Yandex Calendar request failed: ', error);
-            new Notice(UI_TEXT.notices.requestFailed(error.message));
-            throw error;
-        }
     }
 
     buildDateRange(date) {
         const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
         const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 0, 0, 0, 0);
 
-        const formatDate = (dateToFormat) => dateToFormat
-            .toISOString()
-            .replace(/[-:]/g, '')
-            .replace(/\.\d{3}/, '');
-
-        return {
-            start: formatDate(start),
-            end: formatDate(end)
-        };
+        return { start, end };
     }
 
-    buildCalendarQuery(start, end) {
-        return `<?xml version="1.0" encoding="utf-8" ?>
-<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
-    <D:prop>
-        <D:getetag/>
-        <C:calendar-data>
-            <C:comp name="VCALENDAR">
-                <C:comp name="VEVENT">
-                    <C:prop name="SUMMARY"/>
-                    <C:prop name="DTSTART"/>
-                    <C:prop name="DTEND"/>
-                    <C:prop name="DESCRIPTION"/>
-                    <C:prop name="URL"/>
-                </C:comp>
-                <C:comp name="VTIMEZONE"/></C:comp>
-        </C:calendar-data>
-    </D:prop>
-    <C:filter>
-        <C:comp-filter name="VCALENDAR">
-            <C:comp-filter name="VEVENT">
-                <C:time-range start="${start}" end="${end}"/>
-            </C:comp-filter>
-        </C:comp-filter>
-    </C:filter>
-</C:calendar-query>`;
-    }
-
-    buildCalendarListQuery() {
-        return `<?xml version="1.0" encoding="utf-8" ?>
-<D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
-    <D:prop>
-        <D:displayname/>
-        <D:resourcetype/>
-        <D:current-user-privilege-set/>
-    </D:prop>
-</D:propfind>`;
-    }
-
-    parseCalendarList(xmlText) {
-        const calendars = [];
-        const responsePattern = /<D:response>([\s\S]*?)<\/D:response>/g;
-        let match;
-
-        while ((match = responsePattern.exec(xmlText)) !== null) {
-            const block = match[1];
-
-            if (!/<C:calendar\s*\/?>/.test(block)) {
-                continue;
-            }
-
-            const privilegeSet = /<D:current-user-privilege-set>([\s\S]*?)<\/D:current-user-privilege-set>/.exec(block);
-            const privileges = privilegeSet ? privilegeSet[1] : null;
-
-            if (privileges && !this.hasWritePrivilege(privileges)) {
-                continue;
-            }
-
-            const hrefMatch = /<D:href>([\s\S]*?)<\/D:href>/.exec(block);
-            if (!hrefMatch) {
-                continue;
-            }
-
-            const nameMatch = /<D:displayname>([\s\S]*?)<\/D:displayname>/.exec(block);
-
-            calendars.push({
-                href: this.resolveHref(hrefMatch[1]),
-                name: nameMatch ? nameMatch[1].trim() : this.nameFromHref(hrefMatch[1])
-            });
-        }
-
-        return calendars;
-    }
-
-    hasWritePrivilege(privilegesXml) {
-        return /<D:(write|write-properties|write-content|bind|unbind|all)\s*\/?>/.test(privilegesXml);
-    }
-
-    nameFromHref(href) {
-        const segments = String(href).split('/').filter(segment => segment.length > 0);
-        const last = segments[segments.length - 1] || '';
-
-        try {
-            return decodeURIComponent(last);
-        } catch (error) {
-            return last;
-        }
-    }
-
-    parseCalendarEvents(xmlText, calendarName = '') {
+    parseCalendarEvents(icsText, calendarName = '') {
         const events = [];
-        const calendarDataPattern = /<C:calendar-data>([\s\S]*?)<\/C:calendar-data>/g;
+        const veventPattern = /BEGIN:VEVENT([\s\S]*?)END:VEVENT/g;
         let match;
 
-        while ((match = calendarDataPattern.exec(xmlText)) !== null) {
-            const veventPattern = /BEGIN:VEVENT([\s\S]*?)END:VEVENT/g;
-            let veventMatch;
-
-            while ((veventMatch = veventPattern.exec(match[1])) !== null) {
-                try {
-                    events.push(this.parseEvent(veventMatch[1], calendarName));
-                } catch (error) {
-                    console.error('Error parsing event:', error);
-                }
+        while ((match = veventPattern.exec(icsText)) !== null) {
+            try {
+                events.push(this.parseEvent(match[1], calendarName));
+            } catch (error) {
+                console.error('Error parsing event:', error);
             }
         }
 

@@ -4,7 +4,6 @@ const obsidian = require('obsidian');
 const DailyNoteService = require('./daily-note-service');
 const YandexCalendarClient = require('./yandex-calendar-client');
 const YandexCalendarIntegrationSettingTab = require('./settings-tab');
-const SecureSettings = require('./secure-settings');
 const UI_TEXT = require('./ui-text');
 
 const CALENDAR_BLOCK_FENCE = '```yandex-calendar';
@@ -31,12 +30,11 @@ const DEFAULT_COMMENT_LINES = [
 ];
 
 const DEFAULT_SETTINGS = {
-    email: ''
+    calendars: []
 }
 
 class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
     settings = null;
-    secureSettings = null;
     dailyNotes = null;
     calendarClient = null;
 
@@ -47,7 +45,6 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
 
     async initializePlugin() {
         try {
-            this.secureSettings = new SecureSettings(this);
             this.dailyNotes = new DailyNoteService(this.app);
             this.calendarClient = new YandexCalendarClient();
             await this.loadSettings();
@@ -204,12 +201,6 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         return `${CALENDAR_BLOCK_FENCE}\n${pattern}${staticText ? `\n${staticText}` : ''}\n\`\`\`\n`;
     }
 
-    async getStoredPassword() {
-        return this.secureSettings.hasStoredPassword()
-            ? await this.secureSettings.getPassword()
-            : null;
-    }
-
     async getEvents() {
         const date = this.dailyNotes.getDateFromActiveFile();
 
@@ -217,14 +208,11 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             return null;
         }
 
-        const email = this.settings.email;
-        const password = await this.getStoredPassword();
-
-        if (!email || !password) {
-            return { error: UI_TEXT.notices.credentialsNotConfigured };
+        if (this.settings.calendars.length === 0) {
+            return { error: UI_TEXT.notices.noCalendarsConfigured };
         }
 
-        const { events, failures } = await this.calendarClient.fetchEvents(email, password, date);
+        const { events, failures } = await this.calendarClient.fetchEvents(this.settings.calendars, date);
         return { events, failures };
     }
 
@@ -259,13 +247,10 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         let errorText = '';
 
         try {
-            const email = this.settings.email;
-            const password = await this.getStoredPassword();
-
-            if (!email || !password) {
-                errorText = UI_TEXT.notices.credentialsNotConfigured;
+            if (this.settings.calendars.length === 0) {
+                errorText = UI_TEXT.notices.noCalendarsConfigured;
             } else {
-                const result = await this.calendarClient.fetchEvents(email, password, date);
+                const result = await this.calendarClient.fetchEvents(this.settings.calendars, date);
                 events = result.events;
                 if (result.failures.length > 0) {
                     extraLines.push(`${BLOCK_WARNING_PREFIX}${result.failures.join(', ')}`);

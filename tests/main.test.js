@@ -209,24 +209,14 @@ function stubRequestUrl(handler) {
     return calls;
 }
 
-test('buildCalendarQuery injects start and end', async () => {
+test('buildDateRange covers the local day', async () => {
     const plugin = createPlugin();
     await plugin.initializePlugin();
 
-    const query = plugin.calendarClient.buildCalendarQuery('20250101T000000Z', '20250102T000000Z');
+    const range = plugin.calendarClient.buildDateRange(new Date(2025, 0, 15, 12, 0, 0));
 
-    assert.ok(query.includes('<C:calendar-query'));
-    assert.ok(query.includes('start="20250101T000000Z"'));
-    assert.ok(query.includes('end="20250102T000000Z"'));
-});
-
-test('buildDateRange covers the local day expressed in UTC', { skip: process.env.TZ !== 'Europe/Moscow' }, async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    const range = plugin.calendarClient.buildDateRange(new Date(2025, 0, 1, 12, 0, 0));
-
-    assert.deepEqual(range, { start: '20241231T210000Z', end: '20250101T210000Z' });
+    assert.equal(range.start.getTime(), new Date(2025, 0, 15, 0, 0, 0, 0).getTime());
+    assert.equal(range.end.getTime(), new Date(2025, 0, 16, 0, 0, 0, 0).getTime());
 });
 
 test('parseCalendarDate parses full timestamp', async () => {
@@ -517,8 +507,7 @@ test('autoFillOnOpen skips the daily-notes template file', async () => {
         }
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
     plugin.calendarClient.fetchEvents = async () => { throw new Error('must not be called'); };
 
     await plugin.autoFillOnOpen({ extension: 'md', path: 'Templates/Daily.md' });
@@ -553,126 +542,9 @@ test('initializePlugin wires services and loads default settings', async () => {
 
     await plugin.initializePlugin();
 
-    assert.equal(plugin.settings.email, '');
-    assert.deepEqual(plugin.settings, { email: '' });
-    assert.ok(plugin.secureSettings instanceof Object);
+    assert.deepEqual(plugin.settings, { calendars: [] });
     assert.ok(plugin.dailyNotes instanceof Object);
     assert.ok(plugin.calendarClient instanceof Object);
-});
-
-test('parseCalendarList keeps calendars and skips non-calendar collections', async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    const xml = [
-        '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/</D:href>',
-        '<D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat>',
-        '</D:response>',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/events-default/</D:href>',
-        '<D:propstat><D:prop>',
-        '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-        '<D:displayname>Мой календарь</D:displayname>',
-        '</D:prop></D:propstat>',
-        '</D:response>',
-        '</D:multistatus>'
-    ].join('\n');
-
-    const calendars = plugin.calendarClient.parseCalendarList(xml);
-
-    assert.equal(calendars.length, 1);
-    assert.equal(calendars[0].name, 'Мой календарь');
-    assert.equal(calendars[0].href, 'https://caldav.yandex.ru/calendars/user@ya.ru/events-default/');
-});
-
-test('parseCalendarList skips calendars without write privileges', async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    const xml = [
-        '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/holidays/</D:href>',
-        '<D:propstat><D:prop>',
-        '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-        '<D:displayname>Праздники</D:displayname>',
-        '<D:current-user-privilege-set>',
-        '<D:privilege><D:read/></D:privilege>',
-        '<D:privilege><D:read-acl/></D:privilege>',
-        '</D:current-user-privilege-set>',
-        '</D:prop></D:propstat>',
-        '</D:response>',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/work/</D:href>',
-        '<D:propstat><D:prop>',
-        '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-        '<D:displayname>Работа</D:displayname>',
-        '<D:current-user-privilege-set>',
-        '<D:privilege><D:read/></D:privilege>',
-        '<D:privilege><D:write-content/></D:privilege>',
-        '</D:current-user-privilege-set>',
-        '</D:prop></D:propstat>',
-        '</D:response>',
-        '</D:multistatus>'
-    ].join('\n');
-
-    const calendars = plugin.calendarClient.parseCalendarList(xml);
-
-    assert.equal(calendars.length, 1);
-    assert.equal(calendars[0].name, 'Работа');
-});
-
-test('parseCalendarList keeps calendar when privileges are not reported', async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    const xml = [
-        '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/events-default/</D:href>',
-        '<D:propstat><D:prop>',
-        '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-        '<D:displayname>Мой календарь</D:displayname>',
-        '</D:prop></D:propstat>',
-        '</D:response>',
-        '</D:multistatus>'
-    ].join('\n');
-
-    const calendars = plugin.calendarClient.parseCalendarList(xml);
-
-    assert.equal(calendars.length, 1);
-});
-
-test('parseCalendarList falls back to href segment as calendar name', async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    const xml = [
-        '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/events-default/</D:href>',
-        '<D:propstat><D:prop>',
-        '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-        '</D:prop></D:propstat>',
-        '</D:response>',
-        '</D:multistatus>'
-    ].join('\n');
-
-    const calendars = plugin.calendarClient.parseCalendarList(xml);
-
-    assert.equal(calendars.length, 1);
-    assert.equal(calendars[0].name, 'events-default');
-});
-
-test('resolveHref keeps absolute URLs and resolves relative hrefs against the CalDAV origin', async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    assert.equal(plugin.calendarClient.resolveHref('https://example.com/x/'), 'https://example.com/x/');
-    assert.equal(plugin.calendarClient.resolveHref('/calendars/user@ya.ru/'), 'https://caldav.yandex.ru/calendars/user@ya.ru/');
-    assert.equal(plugin.calendarClient.resolveHref('calendars/user@ya.ru/'), 'https://caldav.yandex.ru/calendars/user@ya.ru/');
 });
 
 test('parseEvent parses all-day DATE values and carries calendar name', async () => {
@@ -710,219 +582,80 @@ test('formatByPatternEvent substitutes calendar', async () => {
     assert.equal(dto.formatByPatternEvent('${summary} @ ${calendar}'), 'X @ Работа');
 });
 
-test('fetchEvents lists calendars from the home collection and merges events from all of them', async () => {
+test('fetchEvents fetches iCal export links and keeps only events of the given day', async () => {
     const plugin = createPlugin();
     await plugin.initializePlugin();
 
-    const reportXml = (summary, hour) => [
-        '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/event.ics</D:href>',
-        '<D:propstat><D:prop>',
-        '<C:calendar-data>BEGIN:VCALENDAR',
-        'BEGIN:VEVENT',
-        `SUMMARY:${summary}`,
-        `DTSTART;TZID=Europe/Moscow:20250115T${hour}0000`,
-        'END:VEVENT',
-        'END:VCALENDAR</C:calendar-data>',
-        '</D:prop></D:propstat>',
-        '</D:response>',
-        '</D:multistatus>'
-    ].join('\n');
+    const calls = [];
+    global.requestUrl = async (options) => {
+        calls.push(options);
+        return {
+            status: 200,
+            text: [
+                'BEGIN:VCALENDAR',
+                'BEGIN:VEVENT',
+                'SUMMARY:Сегодня',
+                'DTSTART:20250115T100000',
+                'END:VEVENT',
+                'BEGIN:VEVENT',
+                'SUMMARY:Завтра',
+                'DTSTART:20250116T090000',
+                'END:VEVENT',
+                'END:VCALENDAR'
+            ].join('\n')
+        };
+    };
 
-    const calls = stubRequestUrl((options) => {
-        if (options.url === 'https://caldav.yandex.ru/calendars/user@ya.ru/' && options.method === 'PROPFIND') {
-            return {
-                status: 207,
-                text: [
-                    '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
-                    '<D:response>',
-                    '<D:href>/calendars/user@ya.ru/work/</D:href>',
-                    '<D:propstat><D:prop>',
-                    '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-                    '<D:displayname>Работа</D:displayname>',
-                    '<D:current-user-privilege-set><D:privilege><D:write-content/></D:privilege></D:current-user-privilege-set>',
-                    '</D:prop></D:propstat>',
-                    '</D:response>',
-                    '<D:response>',
-                    '<D:href>/calendars/user@ya.ru/private/</D:href>',
-                    '<D:propstat><D:prop>',
-                    '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-                    '<D:displayname>Личное</D:displayname>',
-                    '<D:current-user-privilege-set><D:privilege><D:write-content/></D:privilege></D:current-user-privilege-set>',
-                    '</D:prop></D:propstat>',
-                    '</D:response>',
-                    '<D:response>',
-                    '<D:href>/calendars/user@ya.ru/holidays/</D:href>',
-                    '<D:propstat><D:prop>',
-                    '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-                    '<D:displayname>Праздники</D:displayname>',
-                    '<D:current-user-privilege-set><D:privilege><D:read/></D:privilege></D:current-user-privilege-set>',
-                    '</D:prop></D:propstat>',
-                    '</D:response>',
-                    '</D:multistatus>'
-                ].join('\n')
-            };
-        }
+    const calendars = [{ name: 'Работа', url: 'https://calendar.yandex.ru/export/ics.xml?private_token=abc' }];
+    const { events, failures } = await plugin.calendarClient.fetchEvents(calendars, new Date(2025, 0, 15));
 
-        if (options.method === 'REPORT') {
-            if (options.url.includes('/work/')) {
-                return { status: 207, text: reportXml('Созвон', '10') };
-            }
-            return { status: 207, text: reportXml('Спортзал', '18') };
-        }
-
-        throw new Error(`Unexpected request: ${options.method} ${options.url}`);
-    });
-
-    const { events, failures } = await plugin.calendarClient.fetchEvents('user@ya.ru', 'secret', new Date(2025, 0, 15));
-
-    assert.equal(calls.length, 3);
-    assert.equal(calls.filter(call => call.method === 'PROPFIND').length, 1);
-    assert.equal(calls.filter(call => call.method === 'REPORT').length, 2);
-    assert.equal(events.length, 2);
-    assert.deepEqual(events.map(event => event.calendar), ['Работа', 'Личное']);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].summary, 'Сегодня');
     assert.deepEqual(failures, []);
-    assert.ok(notices.includes('Yandex Calendar Remastered returned events successfully'));
-
-    const reportCall = calls.find(call => call.method === 'REPORT');
-    assert.equal(reportCall.headers.Depth, '1');
-    assert.ok(reportCall.headers.Authorization.startsWith('Basic '));
-    assert.ok(reportCall.body.includes('C:calendar-query'));
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, calendars[0].url);
+    assert.equal(calls[0].headers, undefined);
 });
 
-test('fetchEvents skips a failing calendar and returns the rest', async () => {
+test('fetchEvents skips a failing export link and returns the rest', async () => {
     const plugin = createPlugin();
     await plugin.initializePlugin();
 
-    const calendarsXml = [
-        '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/work/</D:href>',
-        '<D:propstat><D:prop>',
-        '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-        '<D:displayname>Работа</D:displayname>',
-        '</D:prop></D:propstat>',
-        '</D:response>',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/private/</D:href>',
-        '<D:propstat><D:prop>',
-        '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-        '<D:displayname>Личное</D:displayname>',
-        '</D:prop></D:propstat>',
-        '</D:response>',
-        '</D:multistatus>'
-    ].join('\n');
-
     stubRequestUrl((options) => {
-        if (options.method === 'PROPFIND' && options.url === 'https://caldav.yandex.ru/calendars/user@ya.ru/') {
-            return { status: 207, text: calendarsXml };
-        }
-
-        if (options.method === 'REPORT' && options.url.includes('/work/')) {
+        if (options.url.includes('work')) {
             throw new Error('network down');
         }
-
-        if (options.method === 'REPORT') {
-            return {
-                status: 207,
-                text: [
-                    '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
-                    '<D:response>',
-                    '<D:propstat><D:prop>',
-                    '<C:calendar-data>BEGIN:VCALENDAR',
-                    'BEGIN:VEVENT',
-                    'SUMMARY:Спортзал',
-                    'DTSTART:20250115T180000',
-                    'END:VEVENT',
-                    'END:VCALENDAR</C:calendar-data>',
-                    '</D:prop></D:propstat>',
-                    '</D:response>',
-                    '</D:multistatus>'
-                ].join('\n')
-            };
-        }
-
-        throw new Error(`Unexpected request: ${options.method} ${options.url}`);
+        return { status: 200, text: 'BEGIN:VEVENT\nSUMMARY:Спортзал\nDTSTART:20250115T180000\nEND:VEVENT' };
     });
 
-    const { events, failures } = await plugin.calendarClient.fetchEvents('user@ya.ru', 'secret', new Date(2025, 0, 15));
+    const { events, failures } = await plugin.calendarClient.fetchEvents(
+        [
+            { name: 'Работа', url: 'https://example.com/work' },
+            { name: 'Личное', url: 'https://example.com/private' }
+        ],
+        new Date(2025, 0, 15)
+    );
 
     assert.equal(events.length, 1);
     assert.equal(events[0].calendar, 'Личное');
     assert.deepEqual(failures, ['Работа']);
-    assert.ok(notices.includes('Yandex Calendar Remastered request failed: network down'));
-    assert.ok(notices.includes('Yandex Calendar Remastered returned events successfully'));
 });
 
-test('fetchEvents throws when every calendar fails', async () => {
+test('fetchEvents throws when every export link fails', async () => {
     const plugin = createPlugin();
     await plugin.initializePlugin();
 
-    const calendarsXml = [
-        '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/work/</D:href>',
-        '<D:propstat><D:prop>',
-        '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-        '<D:displayname>Работа</D:displayname>',
-        '</D:prop></D:propstat>',
-        '</D:response>',
-        '<D:response>',
-        '<D:href>/calendars/user@ya.ru/private/</D:href>',
-        '<D:propstat><D:prop>',
-        '<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>',
-        '<D:displayname>Личное</D:displayname>',
-        '</D:prop></D:propstat>',
-        '</D:response>',
-        '</D:multistatus>'
-    ].join('\n');
-
-    stubRequestUrl((options) => {
-        if (options.method === 'PROPFIND' && options.url === 'https://caldav.yandex.ru/calendars/user@ya.ru/') {
-            return { status: 207, text: calendarsXml };
-        }
-
-        if (options.method === 'REPORT') {
-            throw new Error('network down');
-        }
-
-        throw new Error(`Unexpected request: ${options.method} ${options.url}`);
-    });
+    stubRequestUrl(() => { throw new Error('network down'); });
 
     await assert.rejects(
-        () => plugin.calendarClient.fetchEvents('user@ya.ru', 'secret', new Date(2025, 0, 15)),
+        () => plugin.calendarClient.fetchEvents(
+            [
+                { name: 'Работа', url: 'https://example.com/work' },
+                { name: 'Личное', url: 'https://example.com/private' }
+            ],
+            new Date(2025, 0, 15)
+        ),
         /All calendars failed to respond/
-    );
-});
-
-test('fetchEvents throws when no user calendars are listed', async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    stubRequestUrl((options) => {
-        if (options.method === 'PROPFIND' && options.url === 'https://caldav.yandex.ru/calendars/user@ya.ru/') {
-            return {
-                status: 207,
-                text: [
-                    '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
-                    '<D:response>',
-                    '<D:href>/calendars/user@ya.ru/</D:href>',
-                    '<D:propstat><D:prop>',
-                    '<D:resourcetype><D:collection/></D:resourcetype>',
-                    '</D:prop></D:propstat>',
-                    '</D:response>',
-                    '</D:multistatus>'
-                ].join('\n')
-            };
-        }
-
-        throw new Error(`Unexpected request: ${options.method} ${options.url}`);
-    });
-
-    await assert.rejects(
-        () => plugin.calendarClient.fetchEvents('user@ya.ru', 'secret', new Date(2025, 0, 15)),
-        /No user calendars found/
     );
 });
 
@@ -932,8 +665,7 @@ test('updateCalendarBlock replaces the block, keeping template lines and sorting
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
 
     plugin.calendarClient.fetchEvents = async () => ({
         events: [
@@ -958,8 +690,7 @@ test('updateCalendarBlock inserts a default template block at the cursor when th
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
 
     plugin.calendarClient.fetchEvents = async () => ({
         events: [plugin.calendarClient.parseEvent('SUMMARY:Позже\nDTSTART:20250115T120000', 'A')],
@@ -978,8 +709,7 @@ test('updateCalendarBlock writes the no-events line into the block when there ar
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
 
     plugin.calendarClient.fetchEvents = async () => ({ events: [], failures: [] });
 
@@ -996,8 +726,7 @@ test('updateCalendarBlock writes the error into the block when fetching throws',
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
 
     plugin.calendarClient.fetchEvents = async () => {
         throw new Error('network down');
@@ -1011,7 +740,7 @@ test('updateCalendarBlock writes the error into the block when fetching throws',
     assert.ok(!notices.includes('No events for today'));
 });
 
-test('updateCalendarBlock writes the credentials error into the block', async () => {
+test('updateCalendarBlock writes the no-calendars error into the block', async () => {
     const plugin = createPlugin({
         activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
@@ -1021,8 +750,8 @@ test('updateCalendarBlock writes the credentials error into the block', async ()
     const editor = createEditor('```yandex-calendar\n- ${summary}\n```\n');
     await plugin.updateCalendarBlock(editor);
 
-    assert.equal(editor.getValue(), '```yandex-calendar\n- ${summary}\nError: Email or password not configured\n```\n');
-    assert.ok(notices.includes('Email or password not configured'));
+    assert.equal(editor.getValue(), '```yandex-calendar\n- ${summary}\nError: No calendars configured. Add iCal export links in the plugin settings.\n```\n');
+    assert.ok(notices.includes('No calendars configured. Add iCal export links in the plugin settings.'));
     assert.ok(!notices.includes('No events for today'));
 });
 
@@ -1032,8 +761,7 @@ test('updateCalendarBlock marks partial calendar failures with a warning line', 
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
 
     plugin.calendarClient.fetchEvents = async () => ({
         events: [plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T100000', 'Работа')],
@@ -1081,8 +809,7 @@ test('updateCalendarBlock keeps comment lines verbatim and renders them once', a
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
 
     plugin.calendarClient.fetchEvents = async () => ({
         events: [plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T100000', 'Работа')],
@@ -1122,8 +849,7 @@ test('autoFillOnOpen fills an unfilled block when a daily note is opened', async
         }
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
 
     plugin.calendarClient.fetchEvents = async () => ({
         events: [plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T100000', 'Работа')],
@@ -1149,8 +875,7 @@ test('autoFillOnOpen writes the error into the block when fetching fails', async
         }
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
     plugin.calendarClient.fetchEvents = async () => { throw new Error('network down'); };
 
     await plugin.autoFillOnOpen({ extension: 'md', path: 'Daily/2025-01-15.md' });
@@ -1172,8 +897,7 @@ test('autoFillOnOpen leaves an already filled block untouched', async () => {
         }
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
     plugin.calendarClient.fetchEvents = async () => { throw new Error('must not be called'); };
 
     await plugin.autoFillOnOpen({ extension: 'md', path: 'Daily/2025-01-15.md' });
@@ -1195,8 +919,7 @@ test('autoFillOnOpen writes the no-events line silently and re-checks on the nex
         }
     });
     await plugin.initializePlugin();
-    await plugin.secureSettings.savePassword('secret');
-    plugin.settings.email = 'user@ya.ru';
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
 
     plugin.calendarClient.fetchEvents = async () => ({ events: [], failures: [] });
     await plugin.autoFillOnOpen({ extension: 'md', path: 'Daily/2025-01-15.md' });
@@ -1211,56 +934,4 @@ test('autoFillOnOpen writes the no-events line silently and re-checks on the nex
     await plugin.autoFillOnOpen({ extension: 'md', path: 'Daily/2025-01-15.md' });
 
     assert.equal(processed, '```yandex-calendar\n- ${summary}\n- Созвон\n```\n');
-});
-
-test('SecureSettings save, has, get and clear roundtrip via secretStorage', async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    const secrets = new Map();
-    plugin.app.secretStorage = {
-        getSecret: async (id) => secrets.has(id) ? secrets.get(id) : null,
-        setSecret: async (id, value) => { secrets.set(id, value); }
-    };
-
-    assert.equal(await plugin.secureSettings.hasStoredPassword(), false);
-    assert.equal(await plugin.secureSettings.savePassword('secret'), true);
-    assert.equal(await plugin.secureSettings.hasStoredPassword(), true);
-    assert.equal(await plugin.getStoredPassword(), 'secret');
-
-    await plugin.secureSettings.clearPassword();
-
-    assert.equal(await plugin.secureSettings.hasStoredPassword(), false);
-});
-
-test('SecureSettings migrates the legacy localStorage password into secretStorage', async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    const legacyKey = 'yandex-calendar-yandex-calendar-integration-remastered';
-    await plugin.app.saveLocalStorage(legacyKey, 'legacy-secret');
-
-    const secrets = new Map();
-    plugin.app.secretStorage = {
-        getSecret: async (id) => secrets.has(id) ? secrets.get(id) : null,
-        setSecret: async (id, value) => { secrets.set(id, value); }
-    };
-
-    assert.equal(await plugin.getStoredPassword(), 'legacy-secret');
-    assert.equal(secrets.get('yandex-calendar-integration-remastered-password'), 'legacy-secret');
-    assert.equal(await plugin.app.loadLocalStorage(legacyKey), null);
-});
-
-test('SecureSettings save, has, get and clear roundtrip', async () => {
-    const plugin = createPlugin();
-    await plugin.initializePlugin();
-
-    assert.equal(await plugin.secureSettings.hasStoredPassword(), false);
-    assert.equal(await plugin.secureSettings.savePassword('secret'), true);
-    assert.equal(await plugin.secureSettings.hasStoredPassword(), true);
-    assert.equal(await plugin.getStoredPassword(), 'secret');
-
-    await plugin.secureSettings.clearPassword();
-
-    assert.equal(await plugin.secureSettings.hasStoredPassword(), false);
 });

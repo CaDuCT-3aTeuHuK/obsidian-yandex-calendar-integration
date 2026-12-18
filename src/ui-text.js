@@ -7,30 +7,23 @@ const UI_TEXT = {
     },
     notices: {
         pluginInitFailed: 'Failed to initialize Yandex Calendar Remastered plugin',
-        credentialsNotConfigured: 'Email or password not configured',
         updateFailed: 'Failed to update the calendar block',
         noEventsToday: 'No events for today',
         noCalendarBlock: 'No calendar block in this note',
+        noCalendarsConfigured: 'No calendars configured. Add iCal export links in the plugin settings.',
         noTemplateInBlock: 'No template lines (${...}) found in the yandex-calendar block, using the default pattern',
         dailyNotesPluginNotFound: 'Daily Notes plugin not found',
         dailyNotesApiUnsupported: 'Daily Notes plugin version is not supported',
         noActiveNote: 'No active note',
-        noteDateUnknown: 'Could not determine the note date',
-        requestSuccess: 'Yandex Calendar Remastered returned events successfully',
-        passwordEmpty: 'Please enter a password',
-        passwordSaved: 'Password saved securely!',
-        passwordCleared: 'Password cleared',
-        requestFailed: (message) => `Yandex Calendar Remastered request failed: ${message}`
+        noteDateUnknown: 'Could not determine the note date'
     },
     settings: {
-        emailName: 'Email',
-        emailDesc: 'Enter the email address that is used for scheduling in the calendar',
-        emailPlaceholder: 'Enter your email',
-        passwordIntro: 'Enter your Yandex Calendar Remastered ',
-        appPasswordLink: 'app password',
-        passwordName: 'Password',
-        savePassword: 'Save Password',
-        clearPassword: 'Clear Password'
+        calendarsName: 'Calendars',
+        calendarsDesc: 'Add the iCal export links from Yandex Calendar (calendar settings → Export → iCal).',
+        calendarNamePlaceholder: 'Calendar name',
+        calendarUrlPlaceholder: 'https://calendar.yandex.ru/export/ics.xml?...',
+        addCalendar: 'Add calendar',
+        removeCalendar: 'Remove'
     }
 };
 

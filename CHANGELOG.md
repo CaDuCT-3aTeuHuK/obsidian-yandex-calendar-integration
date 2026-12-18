@@ -1,3 +1,7 @@
+# 0.3.1
+
+- Calendars are now configured as a list of iCal export links in the plugin settings; CalDAV, email and app password storage are gone
+
 # 0.3.0
 
 - App password moved to Obsidian's encrypted secretStorage (minAppVersion 1.11.5); the existing localStorage password is migrated automatically

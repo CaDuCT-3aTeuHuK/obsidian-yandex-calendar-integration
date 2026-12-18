@@ -20,19 +20,17 @@ Obsidian loads. Runtime dependencies: none beyond the `obsidian` module provided
 src/
   ├─ main.js                    plugin entry: commands, settings, editor insertion
   ├─ daily-note-service.js      asks the core Daily notes plugin for the active note's date
-  ├─ yandex-calendar-client.js  CalDAV discovery (PROPFIND) and REPORT to caldav.yandex.ru, iCalendar parsing
+  ├─ yandex-calendar-client.js  fetches the configured iCal export feeds, iCalendar parsing
   ├─ calendar-event-dto.js      event model + template formatting
   ├─ settings-tab.js            settings UI
-  ├─ secure-settings.js         app password in app.secretStorage
   └─ ui-text.js                 all user-facing strings (labels, notices, command names)
 ```
 
 ## Prerequisites
 
-- Obsidian `1.11.5` or newer with the core **Daily notes** plugin enabled and configured (folder +
+- Obsidian `1.8.0` or newer with the core **Daily notes** plugin enabled and configured (folder +
   date format).
-- A Yandex account with calendar access and an
-  [app password](https://id.yandex.ru/security/app-passwords) (account passwords are not accepted).
+- A Yandex account with calendar access.
 - Internet access for the CalDAV requests.
 - Node.js `>= 22` — for building and running the test suite.
 - [`just`](https://github.com/casey/just) (command runner) — only needed for the `just` recipes in
@@ -52,8 +50,8 @@ plugin.
 
 ## Usage
 
-1. Open the plugin settings: set the **Email** used for the calendar, paste the app password and
-   press **Save Password** (stored via Obsidian's encrypted `secretStorage`).
+1. In Yandex Calendar, open each calendar's settings → **Export** tab and copy the **iCal** export
+   link. Then open the plugin settings, add the links with a name of your choice.
 2. Put a ```yandex-calendar block with template lines into the daily note — or into the daily-note
    template file, so every new daily note gets it. Every template line must contain at least one
    `${...}` placeholder:
@@ -158,11 +156,16 @@ or set the timezone first.
   parsed: continuations of `DESCRIPTION` and `SUMMARY` are dropped.
 - A ```yandex-calendar block inside a larger code fence (for example, in a note documenting the
   plugin) will be rewritten like a regular block.
+- Recurring events (`RRULE`) in the iCal feed are not expanded: only concrete `VEVENT` entries are
+  shown.
+- Only events whose start falls inside the note's day are shown; multi-day events that started
+  earlier are skipped.
 
 ## Security
 
-- The app password is stored via Obsidian's encrypted `secretStorage` (Obsidian 1.11.5+); the
-  plugin never writes it to a file.
+- The plugin stores no passwords. The iCal export links contain a private token: anyone with the
+  link can read the calendar, and the links live in the plugin settings (`data.json`), which syncs
+  with the vault.
 - All requests go over HTTPS with Basic auth.
 - The plugin only reads user calendars via CalDAV.
 
@@ -172,7 +175,7 @@ or set the timezone first.
 
 - Make sure the active file is a daily note (correct folder and date format, per Obsidian's own
   Daily notes settings).
-- Check the email and app password in the settings.
+- Check that the calendars are added in the settings and the iCal export links are correct.
 - Check the internet connection.
 
 ## License
