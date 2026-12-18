@@ -2,7 +2,8 @@
 
 const UI_TEXT = {
     commands: {
-        insertEvent: 'Insert event template'
+        insertEvent: 'Insert event template',
+        updateEvents: 'Update events from calendar'
     },
     notices: {
         pluginInitFailed: 'Failed to initialize Yandex Calendar Remastered plugin',
@@ -13,7 +14,10 @@ const UI_TEXT = {
         dailyNotesPluginNotFound: 'Daily Notes plugin not found',
         dailyNotesApiUnsupported: 'Daily Notes plugin version is not supported',
         noActiveNote: 'No active note',
-        noteDateUnknown: 'Could not determine the note date'
+        noteDateUnknown: 'Could not determine the note date',
+        worksOnlyInDailyNote: 'Works only in daily notes',
+        noCalendarRegion: 'No calendar region in this note',
+        noNewEvents: 'No new events'
     },
     settings: {
         urlLabelName: 'Link label',

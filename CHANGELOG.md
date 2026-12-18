@@ -1,3 +1,11 @@
+# 1.1.0
+
+- "Update events from calendar" command is back: it appends only events missing from the note's calendar region, never rewrites or deletes user lines; existing events are matched by title and start time
+- Filled daily notes now wrap the calendar section in `%% Yandex Calendar Integration Remastered startregion %%` / `%% ... endregion %%` markers (invisible in reading mode), so updates can find the section
+- The yandex-calendar block can now configure the section heading: a `#`–`######` line as the block's first line enables it (level = number of `#`, text = headingName); an empty line right after it sets emptyLineAfterHeading; "Insert event template" inserts the default block with `## Yandex Calendar Events`
+- The update command reads the template from the yandex-calendar block in the daily-note template file; falls back to the default pattern
+- Service lines (`Error: ...`, `Warning: ...`, "No events for today") are removed from the region on a successful update
+
 # 1.0.0
 
 - Daily notes are filled exactly once, when they are created: the ```yandex-calendar block is replaced by plain event lines without a code fence

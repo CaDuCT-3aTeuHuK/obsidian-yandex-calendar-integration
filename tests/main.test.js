@@ -130,7 +130,7 @@ function createPlugin({ activeFile = null, dailyNotes = null, vault = null } = {
             getActiveFile: () => activeFile,
             on: () => null
         },
-        vault: vault || { cachedRead: async () => '', process: async () => {} },
+        vault: vault || { cachedRead: async () => '', process: async () => {}, getAbstractFileByPath: () => null },
         internalPlugins: {
             getPluginById: (id) => (id === 'daily-notes' && dailyNotes) ? { instance: dailyNotes } : null
         },
@@ -282,14 +282,16 @@ test('formatEventsByPattern joins events with newlines', async () => {
     assert.equal(formatted, '- Созвон по проекту\n- Созвон по проекту\n');
 });
 
-test('renderCalendarBlock places template lines above the formatted events', async () => {
+test('renderRegion wraps the calendar section in region markers', async () => {
     const plugin = createPlugin();
     await plugin.initializePlugin();
 
-    const events = [buildSampleEvent(plugin), buildSampleEvent(plugin)];
-    const block = plugin.renderCalendarBlock(['- ${summary}'], events);
+    const region = plugin.renderRegion(
+        { isHeadingEnabled: true, headingLevel: 2, headingName: 'Yandex Calendar Events', emptyLineAfterHeading: true },
+        ['- Созвон']
+    );
 
-    assert.equal(block, '```yandex-calendar\n- ${summary}\n- Созвон по проекту\n- Созвон по проекту\n```\n');
+    assert.equal(region, '%% Yandex Calendar Integration Remastered startregion %%\n## Yandex Calendar Events\n\n- Созвон\n%% Yandex Calendar Integration Remastered endregion %%');
 });
 
 test('resolveTemplateLines keeps only placeholder lines from the block', async () => {
@@ -460,7 +462,7 @@ test('DailyNoteService notifies when Daily Notes plugin is missing', async () =>
 test('DailyNoteService uses the timestamp API of newer Daily Notes versions', async () => {
     const timestamp = new Date(2025, 0, 15, 0, 0, 0).getTime();
     const plugin = createPlugin({
-        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
         dailyNotes: {
             getCurrentFileDateTimestamp: () => timestamp,
             iterateDailyNotes: () => {}
@@ -478,7 +480,7 @@ test('DailyNoteService uses the timestamp API of newer Daily Notes versions', as
 
 test('DailyNoteService rejects a non-daily-note file via the timestamp API', async () => {
     const plugin = createPlugin({
-        activeFile: { basename: 'Прочее', path: 'Other/Прочее.md' },
+        activeFile: { basename: 'Прочее', path: 'Other/Прочее.md', extension: 'md' },
         dailyNotes: {
             getCurrentFileDateTimestamp: () => null,
             iterateDailyNotes: () => {}
@@ -529,7 +531,7 @@ test('autoFillOnOpen skips the daily-notes template file', async () => {
 
 test('DailyNoteService notifies when the Daily Notes API is unknown', async () => {
     const plugin = createPlugin({
-        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
         dailyNotes: {}
     });
     await plugin.initializePlugin();
@@ -672,7 +674,7 @@ test('fetchEvents throws when every export link fails', async () => {
 
 test('insertCalendarTemplate replaces the block with template lines only', async () => {
     const plugin = createPlugin({
-        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
     });
     await plugin.initializePlugin();
@@ -686,7 +688,7 @@ test('insertCalendarTemplate replaces the block with template lines only', async
 
 test('insertCalendarTemplate inserts the default template block at the cursor', async () => {
     const plugin = createPlugin({
-        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
     });
     await plugin.initializePlugin();
@@ -694,7 +696,7 @@ test('insertCalendarTemplate inserts the default template block at the cursor', 
     const editor = createEditor('Заметка\n', { line: 1, ch: 0 });
     plugin.insertCalendarTemplate(editor);
 
-    assert.ok(editor.getValue().startsWith('Заметка\n```yandex-calendar\n- [ ] \\[${calendar}] | ${timeStart} – ${timeEnd}: ${summary} ${url}\n'));
+    assert.ok(editor.getValue().startsWith('Заметка\n```yandex-calendar\n## Yandex Calendar Events\n\n# The empty line above is emptyLineAfterHeading: true. Delete it to render events right after the heading.\n- [ ] \\[${calendar}] | ${timeStart} – ${timeEnd}: ${summary} ${url}\n'));
 });
 
 test('insertCalendarTemplate inserts the template block into a non-daily note', async () => {
@@ -707,13 +709,13 @@ test('insertCalendarTemplate inserts the template block into a non-daily note', 
     const editor = createEditor('Заметка\n', { line: 1, ch: 0 });
     plugin.insertCalendarTemplate(editor);
 
-    assert.equal(editor.getValue(), 'Заметка\n```yandex-calendar\n- [ ] \\[${calendar}] | ${timeStart} – ${timeEnd}: ${summary} ${url}\n\n# ${summary} - event title\n# ${calendar} - calendar name\n# ${timeStart} - start time (HH:mm)\n# ${timeEnd} - end time (HH:mm)\n# ${dateStart} - full start date and time\n# ${dateEnd} - full end date and time\n# ${description} - event description\n# ${url} - link to the event\n```\n');
+    assert.equal(editor.getValue(), 'Заметка\n```yandex-calendar\n## Yandex Calendar Events\n\n# The empty line above is emptyLineAfterHeading: true. Delete it to render events right after the heading.\n- [ ] \\[${calendar}] | ${timeStart} – ${timeEnd}: ${summary} ${url}\n\n# ${summary} - event title\n# ${calendar} - calendar name\n# ${timeStart} - start time (HH:mm)\n# ${timeEnd} - end time (HH:mm)\n# ${dateStart} - full start date and time\n# ${dateEnd} - full end date and time\n# ${description} - event description\n# ${url} - link to the event\n```\n');
     assert.deepEqual(notices, []);
 });
 
 test('insertCalendarTemplate keeps comment lines verbatim', async () => {
     const plugin = createPlugin({
-        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
     });
     await plugin.initializePlugin();
@@ -743,7 +745,7 @@ test('autoFillOnOpen fills an unfilled block when a daily note is opened', async
     let processed = null;
 
     const plugin = createPlugin({
-        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
         vault: {
             cachedRead: async () => content,
@@ -760,7 +762,7 @@ test('autoFillOnOpen fills an unfilled block when a daily note is opened', async
 
     await plugin.autoFillOnOpen({ extension: 'md', path: 'Daily/2025-01-15.md' });
 
-    assert.equal(processed, '- Созвон\n');
+    assert.equal(processed, '%% Yandex Calendar Integration Remastered startregion %%\n- Созвон\n%% Yandex Calendar Integration Remastered endregion %%\n');
     assert.deepEqual(notices, []);
 });
 
@@ -769,7 +771,7 @@ test('autoFillOnOpen writes the error into the block when fetching fails', async
     let processed = null;
 
     const plugin = createPlugin({
-        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
         vault: {
             cachedRead: async () => content,
@@ -782,7 +784,7 @@ test('autoFillOnOpen writes the error into the block when fetching fails', async
 
     await plugin.autoFillOnOpen({ extension: 'md', path: 'Daily/2025-01-15.md' });
 
-    assert.equal(processed, 'Error: network down\n');
+    assert.equal(processed, '%% Yandex Calendar Integration Remastered startregion %%\nError: network down\n%% Yandex Calendar Integration Remastered endregion %%\n');
     assert.deepEqual(notices, ['Failed to update the calendar block']);
 });
 
@@ -791,7 +793,7 @@ test('autoFillOnOpen leaves an already filled block untouched', async () => {
     let processCalls = 0;
 
     const plugin = createPlugin({
-        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
         vault: {
             cachedRead: async () => content,
@@ -814,7 +816,7 @@ test('autoFillOnOpen fills the block once and leaves no fence behind', async () 
     let fetchCalls = 0;
 
     const plugin = createPlugin({
-        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
         vault: {
             cachedRead: async () => content,
@@ -830,11 +832,353 @@ test('autoFillOnOpen fills the block once and leaves no fence behind', async () 
     };
     await plugin.autoFillOnOpen({ extension: 'md', path: 'Daily/2025-01-15.md' });
 
-    assert.equal(processed, 'No events for today\n');
+    assert.equal(processed, '%% Yandex Calendar Integration Remastered startregion %%\nNo events for today\n%% Yandex Calendar Integration Remastered endregion %%\n');
     assert.deepEqual(notices, []);
 
     await plugin.autoFillOnOpen({ extension: 'md', path: 'Daily/2025-01-15.md' });
 
     assert.equal(fetchCalls, 1);
-    assert.equal(processed, 'No events for today\n');
+    assert.equal(processed, '%% Yandex Calendar Integration Remastered startregion %%\nNo events for today\n%% Yandex Calendar Integration Remastered endregion %%\n');
+});
+
+test('parseBlockConfig disables the heading when the block has no heading line', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    assert.deepEqual(plugin.parseBlockConfig('- ${summary}\n'), {
+        isHeadingEnabled: false,
+        headingLevel: 2,
+        headingName: 'Yandex Calendar Events',
+        emptyLineAfterHeading: false
+    });
+});
+
+test('parseBlockConfig reads heading level, name and the empty line flag', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    const config = plugin.parseBlockConfig('### Мои события\n\n- ${summary}\n');
+
+    assert.deepEqual(config, {
+        isHeadingEnabled: true,
+        headingLevel: 3,
+        headingName: 'Мои события',
+        emptyLineAfterHeading: true
+    });
+});
+
+test('parseBlockConfig treats a missing empty line as emptyLineAfterHeading false', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    const config = plugin.parseBlockConfig('## События\n- ${summary}\n');
+
+    assert.equal(config.isHeadingEnabled, true);
+    assert.equal(config.headingName, 'События');
+    assert.equal(config.emptyLineAfterHeading, false);
+});
+
+test('parseBlockConfig ignores a placeholder comment line as the first line', async () => {
+    const plugin = createPlugin();
+    await plugin.initializePlugin();
+
+    const config = plugin.parseBlockConfig('# ${summary} - event title\n- ${summary}\n');
+
+    assert.equal(config.isHeadingEnabled, false);
+});
+
+test('insertCalendarTemplate preserves the heading config of the existing block', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
+    });
+    await plugin.initializePlugin();
+
+    const editor = createEditor('```yandex-calendar\n#### Планы\n- ${summary}\n- Вчерашнее\n```\n');
+    plugin.insertCalendarTemplate(editor);
+
+    assert.equal(editor.getValue(), '```yandex-calendar\n#### Планы\n- ${summary}\n```\n');
+    assert.deepEqual(notices, []);
+});
+
+test('autoFillOnOpen renders the heading and empty line from the block config', async () => {
+    const content = '```yandex-calendar\n## Yandex Calendar Events\n\n- ${summary}\n```\n';
+    let processed = null;
+
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
+        vault: {
+            cachedRead: async () => content,
+            process: async (file, fn) => { processed = fn(content); }
+        }
+    });
+    await plugin.initializePlugin();
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
+    plugin.calendarClient.fetchEvents = async () => ({
+        events: [plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T100000', 'Работа')],
+        failures: []
+    });
+
+    await plugin.autoFillOnOpen({ extension: 'md', path: 'Daily/2025-01-15.md' });
+
+    assert.equal(processed, '%% Yandex Calendar Integration Remastered startregion %%\n## Yandex Calendar Events\n\n- Созвон\n%% Yandex Calendar Integration Remastered endregion %%\n');
+    assert.deepEqual(notices, []);
+});
+
+test('updateCalendarEvents appends only missing events and keeps modified lines', async () => {
+    const content = [
+        '%% Yandex Calendar Integration Remastered startregion %%',
+        '## Yandex Calendar Events',
+        '',
+        '- [ ] \\[Работа] | 10:00 – 11:00: Созвон [link](https://cal.yandex/e/1)',
+        '- [x] \\[Работа] | 12:00 – 13:00: Обед [link](https://cal.yandex/e/2)',
+        '%% Yandex Calendar Integration Remastered endregion %%',
+        ''
+    ].join('\n');
+    let processed = null;
+
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
+        vault: {
+            getAbstractFileByPath: () => null,
+            cachedRead: async () => content,
+            process: async (file, fn) => { processed = fn(content); }
+        }
+    });
+    await plugin.initializePlugin();
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
+    plugin.calendarClient.fetchEvents = async () => ({
+        events: [
+            plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T100000\nURL:https://cal.yandex/e/1', 'Работа'),
+            plugin.calendarClient.parseEvent('SUMMARY:Обед\nDTSTART:20250115T120000\nURL:https://cal.yandex/e/2', 'Работа'),
+            plugin.calendarClient.parseEvent('SUMMARY:Ревью\nDTSTART:20250115T140000\nDTEND:20250115T150000\nURL:https://cal.yandex/e/3', 'Работа')
+        ],
+        failures: []
+    });
+
+    await plugin.updateCalendarEvents();
+
+    assert.ok(processed.includes('- [ ] \\[Работа] | 10:00 – 11:00: Созвон [link](https://cal.yandex/e/1)'));
+    assert.ok(processed.includes('- [x] \\[Работа] | 12:00 – 13:00: Обед [link](https://cal.yandex/e/2)'));
+    assert.ok(processed.includes('- [ ] \\[Работа] | 14:00 – 15:00: Ревью [link](https://cal.yandex/e/3)'));
+    assert.deepEqual(notices, []);
+});
+
+test('updateCalendarEvents uses the template from the daily-note template file', async () => {
+    const noteContent = '%% Yandex Calendar Integration Remastered startregion %%\n## Yandex Calendar Events\n\n- Старое\n%% Yandex Calendar Integration Remastered endregion %%\n';
+    const templateContent = '```yandex-calendar\n## Yandex Calendar Events\n\n- ${timeStart}: ${summary}\n```\n';
+    const templateFile = { path: 'Templates/Daily.md' };
+    let processed = null;
+
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: {
+            getCurrentFileDateTimestamp: () => new Date(2025, 0, 15).getTime(),
+            iterateDailyNotes: () => {},
+            options: { template: 'Templates/Daily.md', folder: 'Daily', format: 'YYYY-MM-DD' }
+        },
+        vault: {
+            getAbstractFileByPath: (path) => (path === 'Templates/Daily.md' ? templateFile : null),
+            cachedRead: async (file) => (file === templateFile ? templateContent : noteContent),
+            process: async (file, fn) => { processed = fn(noteContent); }
+        }
+    });
+    await plugin.initializePlugin();
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
+    plugin.calendarClient.fetchEvents = async () => ({
+        events: [plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T100000', 'Работа')],
+        failures: []
+    });
+
+    await plugin.updateCalendarEvents();
+
+    assert.equal(processed, '%% Yandex Calendar Integration Remastered startregion %%\n## Yandex Calendar Events\n\n- Старое\n- 10:00: Созвон\n%% Yandex Calendar Integration Remastered endregion %%\n');
+    assert.deepEqual(notices, []);
+});
+
+test('updateCalendarEvents notifies when the note has no calendar region', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
+        vault: {
+            getAbstractFileByPath: () => null,
+            cachedRead: async () => 'Заметка без региона\n',
+            process: async () => { throw new Error('must not be called'); }
+        }
+    });
+    await plugin.initializePlugin();
+
+    await plugin.updateCalendarEvents();
+
+    assert.deepEqual(notices, ['Info: No calendar region in this note']);
+});
+
+test('updateCalendarEvents notifies outside daily notes', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: 'Прочее', path: 'Other/Прочее.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } })
+    });
+    await plugin.initializePlugin();
+
+    await plugin.updateCalendarEvents();
+
+    assert.deepEqual(notices, ['Info: Works only in daily notes']);
+});
+
+test('updateCalendarEvents notifies when no calendars are configured', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
+        vault: {
+            getAbstractFileByPath: () => null,
+            cachedRead: async () => '%% Yandex Calendar Integration Remastered startregion %%\n- Старое\n%% Yandex Calendar Integration Remastered endregion %%\n',
+            process: async () => {}
+        }
+    });
+    await plugin.initializePlugin();
+
+    await plugin.updateCalendarEvents();
+
+    assert.deepEqual(notices, ['Info: No calendars configured. Add iCal export links in the plugin settings.']);
+});
+
+test('updateCalendarEvents notifies and leaves the note untouched when fetching fails', async () => {
+    const content = '%% Yandex Calendar Integration Remastered startregion %%\n- Старое\n%% Yandex Calendar Integration Remastered endregion %%\n';
+    let processCalls = 0;
+
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
+        vault: {
+            getAbstractFileByPath: () => null,
+            cachedRead: async () => content,
+            process: async () => { processCalls++; }
+        }
+    });
+    await plugin.initializePlugin();
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
+    plugin.calendarClient.fetchEvents = async () => { throw new Error('network down'); };
+
+    await plugin.updateCalendarEvents();
+
+    assert.equal(processCalls, 0);
+    assert.deepEqual(notices, ['Error: network down']);
+});
+
+test('updateCalendarEvents warns about failed calendars and still appends new events', async () => {
+    const content = '%% Yandex Calendar Integration Remastered startregion %%\n## Yandex Calendar Events\n\n- Старое\n%% Yandex Calendar Integration Remastered endregion %%\n';
+    let processed = null;
+
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
+        vault: {
+            getAbstractFileByPath: () => null,
+            cachedRead: async () => content,
+            process: async (file, fn) => { processed = fn(content); }
+        }
+    });
+    await plugin.initializePlugin();
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
+    plugin.calendarClient.fetchEvents = async () => ({
+        events: [plugin.calendarClient.parseEvent('SUMMARY:Новое\nDTSTART:20250115T140000\nDTEND:20250115T150000', 'Работа')],
+        failures: ['Личное']
+    });
+
+    await plugin.updateCalendarEvents();
+
+    assert.ok(processed.includes('- [ ] \\[Работа] | 14:00 – 15:00: Новое'));
+    assert.deepEqual(notices, ['Warning: failed to fetch from calendar: Личное']);
+});
+
+test('updateCalendarEvents removes service lines from the region on success', async () => {
+    const content = [
+        '%% Yandex Calendar Integration Remastered startregion %%',
+        '## Yandex Calendar Events',
+        '',
+        'Error: network down',
+        'No events for today',
+        '%% Yandex Calendar Integration Remastered endregion %%',
+        ''
+    ].join('\n');
+    let processed = null;
+
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
+        vault: {
+            getAbstractFileByPath: () => null,
+            cachedRead: async () => content,
+            process: async (file, fn) => { processed = fn(content); }
+        }
+    });
+    await plugin.initializePlugin();
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
+    plugin.calendarClient.fetchEvents = async () => ({
+        events: [plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T100000\nDTEND:20250115T110000\nURL:https://cal.yandex/e/1', 'Работа')],
+        failures: []
+    });
+
+    await plugin.updateCalendarEvents();
+
+    assert.equal(processed, '%% Yandex Calendar Integration Remastered startregion %%\n## Yandex Calendar Events\n\n- [ ] \\[Работа] | 10:00 – 11:00: Созвон [link](https://cal.yandex/e/1)\n%% Yandex Calendar Integration Remastered endregion %%\n');
+    assert.deepEqual(notices, []);
+});
+
+test('updateCalendarEvents matches events by name and start time', async () => {
+    const content = '%% Yandex Calendar Integration Remastered startregion %%\n## Yandex Calendar Events\n\n- [ ] \\[Работа] | 10:00 – 11:00: Созвон [link](https://cal.yandex/e/1)\n%% Yandex Calendar Integration Remastered endregion %%\n';
+    let processed = null;
+
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
+        vault: {
+            getAbstractFileByPath: () => null,
+            cachedRead: async () => content,
+            process: async (file, fn) => { processed = fn(content); }
+        }
+    });
+    await plugin.initializePlugin();
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
+    plugin.calendarClient.fetchEvents = async () => ({
+        events: [
+            plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T100000\nDTEND:20250115T110000\nURL:https://cal.yandex/e/1', 'Работа'),
+            plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T160000\nDTEND:20250115T170000\nURL:https://cal.yandex/e/4', 'Работа')
+        ],
+        failures: []
+    });
+
+    await plugin.updateCalendarEvents();
+
+    assert.ok(processed.includes('- [ ] \\[Работа] | 16:00 – 17:00: Созвон [link](https://cal.yandex/e/4)'));
+    assert.equal((processed.match(/Созвон/g) || []).length, 2);
+    assert.deepEqual(notices, []);
+});
+
+test('updateCalendarEvents notifies when there is nothing new', async () => {
+    const content = '%% Yandex Calendar Integration Remastered startregion %%\n- [ ] \\[Работа] | 10:00 – 11:00: Созвон [link](https://cal.yandex/e/1)\n%% Yandex Calendar Integration Remastered endregion %%\n';
+    let processCalls = 0;
+
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md', extension: 'md' },
+        dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-15': { path: 'Daily/2025-01-15.md' } }),
+        vault: {
+            getAbstractFileByPath: () => null,
+            cachedRead: async () => content,
+            process: async () => { processCalls++; }
+        }
+    });
+    await plugin.initializePlugin();
+    plugin.settings.calendars = [{ name: 'Работа', url: 'https://example.com/work' }];
+    plugin.calendarClient.fetchEvents = async () => ({
+        events: [plugin.calendarClient.parseEvent('SUMMARY:Созвон\nDTSTART:20250115T100000\nURL:https://cal.yandex/e/1', 'Работа')],
+        failures: []
+    });
+
+    await plugin.updateCalendarEvents();
+
+    assert.equal(processCalls, 1);
+    assert.deepEqual(notices, ['Info: No new events']);
 });

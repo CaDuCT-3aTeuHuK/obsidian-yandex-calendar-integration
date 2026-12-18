@@ -12,6 +12,16 @@ const TEMPLATE_LINE_PATTERN = /\$\{[^}]*\}/;
 const COMMENT_LINE_PATTERN = /^\s*#/;
 const BLOCK_ERROR_PREFIX = 'Error: ';
 const BLOCK_WARNING_PREFIX = 'Warning: failed to fetch from calendar: ';
+const BLOCK_INFO_PREFIX = 'Info: ';
+
+const REGION_START_LINE = '%% Yandex Calendar Integration Remastered startregion %%';
+const REGION_END_LINE = '%% Yandex Calendar Integration Remastered endregion %%';
+const REGION_PATTERN = /%% Yandex Calendar Integration Remastered startregion %%\n([\s\S]*?)%% Yandex Calendar Integration Remastered endregion %%\n?/;
+
+const HEADING_LINE_PATTERN = /^(#{1,6})\s+(.+?)\s*$/;
+const DEFAULT_HEADING_NAME = 'Yandex Calendar Events';
+const DEFAULT_HEADING_LEVEL = 2;
+const EMPTY_LINE_COMMENT = '# The empty line above is emptyLineAfterHeading: true. Delete it to render events right after the heading.';
 
 const DEFAULT_TEMPLATE_LINES = [
     '- [ ] \\[${calendar}] | ${timeStart} – ${timeEnd}: ${summary} ${url}'
@@ -68,6 +78,14 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
                 this.insertCalendarTemplate(editor);
             }
         });
+
+        this.addCommand({
+            id: 'update-events-from-yandex-calendar',
+            name: UI_TEXT.commands.updateEvents,
+            callback: () => {
+                this.updateCalendarEvents().catch((error) => console.error('Failed to update calendar events:', error));
+            }
+        });
     }
 
     async loadSettings() {
@@ -79,9 +97,11 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
     }
 
     insertCalendarTemplate(editor) {
+        const match = editor.getValue().match(CALENDAR_BLOCK_PATTERN);
+        const config = match ? this.parseBlockConfig(this.extractBlockBody(match[0])) : this.defaultBlockConfig();
         const templateLines = this.resolveTemplateLines(editor);
         const commentLines = this.resolveCommentLines(editor);
-        this.replaceCalendarBlock(editor, this.renderCalendarBlock(templateLines, [], commentLines));
+        this.replaceCalendarBlock(editor, this.renderCalendarBlock(config, templateLines, commentLines));
     }
 
     resolveTemplateLines(editor) {
@@ -111,6 +131,51 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         return templateLines;
     }
 
+    parseBlockConfig(body) {
+        const config = {
+            isHeadingEnabled: false,
+            headingLevel: DEFAULT_HEADING_LEVEL,
+            headingName: DEFAULT_HEADING_NAME,
+            emptyLineAfterHeading: false
+        };
+        const lines = body.split('\n');
+        const headingIndex = lines.findIndex(line => line.trim().length > 0);
+
+        if (headingIndex === -1) {
+            return config;
+        }
+
+        const headingMatch = lines[headingIndex].match(HEADING_LINE_PATTERN);
+
+        if (!headingMatch || TEMPLATE_LINE_PATTERN.test(headingMatch[2])) {
+            return config;
+        }
+
+        config.isHeadingEnabled = true;
+        config.headingLevel = headingMatch[1].length;
+        config.headingName = headingMatch[2];
+        config.emptyLineAfterHeading = lines[headingIndex + 1] !== undefined && lines[headingIndex + 1].trim() === '';
+        return config;
+    }
+
+    defaultBlockConfig() {
+        return {
+            isHeadingEnabled: true,
+            headingLevel: DEFAULT_HEADING_LEVEL,
+            headingName: DEFAULT_HEADING_NAME,
+            emptyLineAfterHeading: true
+        };
+    }
+
+    renderHeading(config) {
+        if (!config.isHeadingEnabled) {
+            return '';
+        }
+
+        const headingLine = `${'#'.repeat(config.headingLevel)} ${config.headingName}\n`;
+        return config.emptyLineAfterHeading ? `${headingLine}\n${EMPTY_LINE_COMMENT}\n` : headingLine;
+    }
+
     resolveCommentLines(editor) {
         const match = editor.getValue().match(CALENDAR_BLOCK_PATTERN);
 
@@ -122,7 +187,21 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
     }
 
     commentLinesFromBody(body) {
-        return body.split('\n').filter(line => COMMENT_LINE_PATTERN.test(line));
+        const config = this.parseBlockConfig(body);
+        const headingLine = config.isHeadingEnabled
+            ? `${'#'.repeat(config.headingLevel)} ${config.headingName}`
+            : null;
+
+        return body.split('\n').filter(line => {
+            const trimmed = line.trim();
+            if (!COMMENT_LINE_PATTERN.test(trimmed)) {
+                return false;
+            }
+            if (headingLine && trimmed === headingLine) {
+                return false;
+            }
+            return trimmed !== EMPTY_LINE_COMMENT;
+        });
     }
 
     replaceCalendarBlock(editor, block) {
@@ -139,13 +218,25 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         editor.replaceRange(block, from, to);
     }
 
-    renderCalendarBlock(templateLines, events, commentLines = [], extraLines = []) {
+    renderCalendarBlock(config, templateLines, commentLines = []) {
         const pattern = templateLines.join('\n');
-        const eventsText = this.formatEventsByPattern(events, pattern).replace(/\n$/, '');
         const commentsText = commentLines.join('\n');
-        const extraText = extraLines.join('\n');
-        const staticText = [commentsText, eventsText, extraText].filter(text => text.length > 0).join('\n');
-        return `${CALENDAR_BLOCK_FENCE}\n${pattern}${staticText ? `\n${staticText}` : ''}\n\`\`\`\n`;
+        return `${CALENDAR_BLOCK_FENCE}\n${this.renderHeading(config)}${pattern}${commentsText ? `\n${commentsText}` : ''}\n\`\`\`\n`;
+    }
+
+    renderRegion(config, lines) {
+        const parts = [REGION_START_LINE];
+
+        if (config.isHeadingEnabled) {
+            parts.push(`${'#'.repeat(config.headingLevel)} ${config.headingName}`);
+            if (config.emptyLineAfterHeading) {
+                parts.push('');
+            }
+        }
+
+        parts.push(...lines);
+        parts.push(REGION_END_LINE);
+        return parts.join('\n');
     }
 
     async autoFillOnOpen(file) {
@@ -172,6 +263,8 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         if (hasGeneratedLines) {
             return;
         }
+
+        const config = this.parseBlockConfig(body);
 
         let events = [];
         let errorText = '';
@@ -208,7 +301,7 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
             }
         }
 
-        const replacement = lines.join('\n') + '\n';
+        const replacement = this.renderRegion(config, lines) + '\n';
 
         await this.app.vault.process(file, (data) => {
             const blockMatch = data.match(CALENDAR_BLOCK_PATTERN);
@@ -221,6 +314,135 @@ class YandexCalendarIntegrationPlugin extends obsidian.Plugin {
         if (errorText) {
             new Notice(UI_TEXT.notices.updateFailed);
         }
+    }
+
+    async updateCalendarEvents() {
+        const file = this.app.workspace.getActiveFile();
+
+        if (!file || file.extension !== 'md') {
+            new Notice(`${BLOCK_INFO_PREFIX}${UI_TEXT.notices.noActiveNote}`);
+            return;
+        }
+
+        const date = this.dailyNotes.getDateFromActiveFile(true);
+        if (!date) {
+            new Notice(`${BLOCK_INFO_PREFIX}${UI_TEXT.notices.worksOnlyInDailyNote}`);
+            return;
+        }
+
+        const content = await this.app.vault.cachedRead(file);
+        const regionMatch = content.match(REGION_PATTERN);
+        if (!regionMatch) {
+            new Notice(`${BLOCK_INFO_PREFIX}${UI_TEXT.notices.noCalendarRegion}`);
+            return;
+        }
+
+        if (this.settings.calendars.length === 0) {
+            new Notice(`${BLOCK_INFO_PREFIX}${UI_TEXT.notices.noCalendarsConfigured}`);
+            return;
+        }
+
+        const templateLines = await this.templateLinesFromDailyNoteTemplate();
+        const pattern = templateLines.join('\n');
+        const patternHasTime = pattern.includes('${timeStart}');
+
+        let events = [];
+        let failures = [];
+
+        try {
+            const result = await this.calendarClient.fetchEvents(this.settings.calendars, date);
+            events = result.events;
+            failures = result.failures;
+        } catch (error) {
+            console.error('Failed to update calendar events:', error);
+            new Notice(`${BLOCK_ERROR_PREFIX}${error.message || String(error)}`);
+            return;
+        }
+
+        const existingLines = regionMatch[1].split('\n')
+            .map(line => line.trim())
+            .filter(line => line.length > 0);
+        const newLines = [];
+
+        for (const event of events) {
+            if (this.isEventPresent(existingLines, event, patternHasTime)) {
+                continue;
+            }
+            newLines.push(event.formatByPatternEvent(pattern, this.settings.urlLabel));
+        }
+
+        if (failures.length > 0) {
+            new Notice(`${BLOCK_WARNING_PREFIX}${failures.join(', ')}`);
+        }
+
+        await this.app.vault.process(file, (data) => {
+            const match = data.match(REGION_PATTERN);
+            if (!match) {
+                return data;
+            }
+
+            const cleaned = this.removeServiceLines(match[1]).replace(/\n$/, '');
+            const parts = [cleaned, ...newLines].filter(text => text.length > 0);
+            const newBody = parts.length > 0 ? parts.join('\n') + '\n' : '';
+
+            return data.slice(0, match.index)
+                + `${REGION_START_LINE}\n${newBody}${REGION_END_LINE}\n`
+                + data.slice(match.index + match[0].length);
+        });
+
+        if (newLines.length === 0) {
+            new Notice(`${BLOCK_INFO_PREFIX}${UI_TEXT.notices.noNewEvents}`);
+        }
+    }
+
+    isEventPresent(existingLines, event, patternHasTime) {
+        if (!event.summary) {
+            return false;
+        }
+
+        const nameRegex = new RegExp(this.escapeRegex(event.summary), 'i');
+
+        return existingLines.some(line => {
+            if (!nameRegex.test(line)) {
+                return false;
+            }
+            return !patternHasTime || !event.timeStart || line.includes(event.timeStart);
+        });
+    }
+
+    escapeRegex(text) {
+        return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    removeServiceLines(body) {
+        return body.split('\n').filter(line => {
+            const trimmed = line.trim();
+            if (trimmed.length === 0) {
+                return true;
+            }
+            if (trimmed.startsWith(BLOCK_ERROR_PREFIX)) {
+                return false;
+            }
+            if (trimmed.startsWith(BLOCK_WARNING_PREFIX)) {
+                return false;
+            }
+            return trimmed !== UI_TEXT.notices.noEventsToday;
+        }).join('\n');
+    }
+
+    async templateLinesFromDailyNoteTemplate() {
+        const templatePath = this.dailyNotes.getDailyNotesPlugin()?.options?.template;
+        const templateFile = templatePath ? this.app.vault.getAbstractFileByPath(templatePath) : null;
+
+        if (templateFile) {
+            const templateContent = await this.app.vault.cachedRead(templateFile);
+            const match = templateContent.match(CALENDAR_BLOCK_PATTERN);
+            if (match) {
+                return this.templateLinesFromBody(this.extractBlockBody(match[0]));
+            }
+        }
+
+        return DEFAULT_TEMPLATE_LINES.slice();
     }
 
     formatEventsByPattern(events, pattern, urlLabel = 'link') {

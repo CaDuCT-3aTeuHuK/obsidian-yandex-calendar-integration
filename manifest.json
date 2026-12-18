@@ -1,7 +1,7 @@
 {
 	"id": "yandex-calendar-integration-remastered",
 	"name": "Yandex Calendar Integration Remastered",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"minAppVersion": "1.8.0",
 	"description": "Fetches the day's events from Yandex Calendar and inserts them into a fenced code block in your daily notes.",
 	"author": "ZipS1",
