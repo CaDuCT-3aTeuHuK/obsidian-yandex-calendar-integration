@@ -1,3 +1,7 @@
+# 0.2.2
+
+- The daily-notes template file is no longer treated as a daily note: opening it doesn't trigger automatic updates, and the manual command keeps inserting the block without fetching events
+
 # 0.2.1
 
 - Default template is now a single line using the calendar, url and time placeholders, followed by a `#` comment section describing every variable; `#` lines inside the block are preserved on refresh

@@ -489,6 +489,44 @@ test('DailyNoteService rejects a non-daily-note file via the timestamp API', asy
     assert.deepEqual(notices, []);
 });
 
+test('DailyNoteService ignores the configured daily-notes template file', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: 'Daily', path: 'Templates/Daily.md' },
+        dailyNotes: {
+            getCurrentFileDateTimestamp: () => new Date(2025, 0, 15).getTime(),
+            options: { template: 'Templates/Daily.md', folder: 'Daily', format: 'YYYY-MM-DD' }
+        }
+    });
+    await plugin.initializePlugin();
+
+    assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
+    assert.deepEqual(notices, []);
+});
+
+test('autoFillOnOpen skips the daily-notes template file', async () => {
+    let processCalls = 0;
+    const plugin = createPlugin({
+        activeFile: { basename: 'Daily', path: 'Templates/Daily.md' },
+        dailyNotes: {
+            getCurrentFileDateTimestamp: () => new Date(2025, 0, 15).getTime(),
+            options: { template: 'Templates/Daily.md', folder: 'Daily', format: 'YYYY-MM-DD' }
+        },
+        vault: {
+            cachedRead: async () => '```yandex-calendar\n- ${summary}\n```\n',
+            process: async () => { processCalls++; }
+        }
+    });
+    await plugin.initializePlugin();
+    await plugin.secureSettings.savePassword('secret');
+    plugin.settings.email = 'user@ya.ru';
+    plugin.calendarClient.fetchEvents = async () => { throw new Error('must not be called'); };
+
+    await plugin.autoFillOnOpen({ extension: 'md', path: 'Templates/Daily.md' });
+
+    assert.equal(processCalls, 0);
+    assert.deepEqual(notices, []);
+});
+
 test('DailyNoteService notifies when the Daily Notes API is unknown', async () => {
     const plugin = createPlugin({
         activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },

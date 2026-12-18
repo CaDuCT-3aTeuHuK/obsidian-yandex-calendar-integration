@@ -21,6 +21,10 @@ class DailyNoteService {
             return null;
         }
 
+        if (this.isDailyNotesTemplate(activeFile)) {
+            return null;
+        }
+
         if (typeof dailyNotes.getCurrentFileDateTimestamp === 'function') {
             const timestamp = dailyNotes.getCurrentFileDateTimestamp();
 
@@ -59,6 +63,11 @@ class DailyNoteService {
 
     getDailyNotesPlugin() {
         return this.app.internalPlugins?.getPluginById('daily-notes')?.instance ?? null;
+    }
+
+    isDailyNotesTemplate(file) {
+        const templatePath = this.getDailyNotesPlugin()?.options?.template;
+        return Boolean(templatePath && file && file.path === templatePath);
     }
 }
 
