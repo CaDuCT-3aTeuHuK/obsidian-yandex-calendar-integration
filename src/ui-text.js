@@ -13,6 +13,7 @@ const UI_TEXT = {
         noEventsToday: 'No events for today',
         noTemplateInBlock: 'No template lines (${...}) found in the yandex-calendar block, using the default pattern',
         dailyNotesPluginNotFound: 'Daily Notes plugin not found',
+        dailyNotesApiUnsupported: 'Daily Notes plugin version is not supported',
         noActiveNote: 'No active note',
         notADailyNote: 'This is not a daily note',
         noteDateUnknown: 'Could not determine the note date',

@@ -441,6 +441,50 @@ test('DailyNoteService notifies when Daily Notes plugin is missing', async () =>
     assert.deepEqual(notices, ['Daily Notes plugin not found']);
 });
 
+test('DailyNoteService uses the timestamp API of newer Daily Notes versions', async () => {
+    const timestamp = new Date(2025, 0, 15, 0, 0, 0).getTime();
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        dailyNotes: {
+            getCurrentFileDateTimestamp: () => timestamp,
+            iterateDailyNotes: () => {}
+        }
+    });
+    await plugin.initializePlugin();
+
+    const date = plugin.dailyNotes.getDateFromActiveFile();
+
+    assert.equal(date.getFullYear(), 2025);
+    assert.equal(date.getMonth(), 0);
+    assert.equal(date.getDate(), 15);
+    assert.deepEqual(notices, ['Note date: 1/15/2025']);
+});
+
+test('DailyNoteService rejects a non-daily-note file via the timestamp API', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: 'Прочее', path: 'Other/Прочее.md' },
+        dailyNotes: {
+            getCurrentFileDateTimestamp: () => null,
+            iterateDailyNotes: () => {}
+        }
+    });
+    await plugin.initializePlugin();
+
+    assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
+    assert.deepEqual(notices, ['This is not a daily note']);
+});
+
+test('DailyNoteService notifies when the Daily Notes API is unknown', async () => {
+    const plugin = createPlugin({
+        activeFile: { basename: '2025-01-15', path: 'Daily/2025-01-15.md' },
+        dailyNotes: {}
+    });
+    await plugin.initializePlugin();
+
+    assert.equal(plugin.dailyNotes.getDateFromActiveFile(), null);
+    assert.deepEqual(notices, ['Daily Notes plugin version is not supported']);
+});
+
 test('DailyNoteService notifies when no file is active', async () => {
     const plugin = createPlugin({
         dailyNotes: dailyNotesWith('YYYY-MM-DD', { '2025-01-01': { path: 'Daily/2025-01-01.md' } })

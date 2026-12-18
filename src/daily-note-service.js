@@ -21,6 +21,24 @@ class DailyNoteService {
             return null;
         }
 
+        if (typeof dailyNotes.getCurrentFileDateTimestamp === 'function') {
+            const timestamp = dailyNotes.getCurrentFileDateTimestamp();
+
+            if (timestamp === null || timestamp === undefined) {
+                new Notice(UI_TEXT.notices.notADailyNote);
+                return null;
+            }
+
+            const date = new Date(timestamp);
+            new Notice(UI_TEXT.notices.noteDate(date.toLocaleDateString('en-US')));
+            return date;
+        }
+
+        if (typeof dailyNotes.getAllDailyNotes !== 'function') {
+            new Notice(UI_TEXT.notices.dailyNotesApiUnsupported);
+            return null;
+        }
+
         const entry = Object.entries(dailyNotes.getAllDailyNotes())
             .find(([, file]) => file.path === activeFile.path);
 
