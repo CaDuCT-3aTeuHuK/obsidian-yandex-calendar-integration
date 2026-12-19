@@ -1,136 +1,196 @@
-# Obsidian Yandex Calendar Integration
+# Yandex Calendar Integration Remastered
 
-Плагин для интеграции Obsidian с Яндекс Календарем, позволяющий автоматически вставлять события из календаря в ваши ежедневные заметки.
+> Fork of [obsidian-yandex-calendar-integration](https://github.com/CaDuCT-3aTeuHuK/obsidian-yandex-calendar-integration) by [CaDuCT-3aTeuHuK](https://github.com/CaDuCT-3aTeuHuK), the original author.
 
-## Описание
+An Obsidian plugin that fetches the current day's events from all user Yandex calendars and inserts them
+into the active daily note. The event format is set by a template that lives in a ```yandex-calendar block
+in the daily-note template file, not in the plugin settings. Runs on desktop and mobile; there is no
+background sync — the note is filled when it opens and updated only when you run the update command.
 
-Плагин синхронизируется с Яндекс Календарем и позволяет автоматически добавлять события текущего дня в ваши ежедневные заметки Obsidian. События форматируются согласно заданному шаблону и вставляются в позицию курсора.
+The plugin trusts Obsidian's own definition of a daily note: the active file counts as a daily note only
+if the core **Daily notes** plugin lists it (its configured folder and date format). The plugin has no
+folder/format settings of its own.
 
-## Установка
-### Если плагин добавлен в Community plugins
+## Architecture
 
-1. Откройте Obsidian
-2. Перейдите в Настройки → Community plugins
-3. Отключите Restricted mode (если включен)
-4. Нажмите "Browse" и найдите "Yandex Calendar Integration"
-5. Установите плагин и активируйте его
+Source lives in `src/` as CommonJS modules; `dst/main.js` is the esbuild bundle that
+Obsidian loads. Runtime dependencies: none beyond the `obsidian` module provided by the app.
 
-### Альтернативная установка (если плагина нет в Community Plugins)
+```
+src/
+  ├─ main.js                    plugin entry: commands, settings, editor insertion
+  ├─ daily-note-service.js      asks the core Daily notes plugin for the active note's date
+  ├─ yandex-calendar-client.js  fetches the configured iCal export feeds, iCalendar parsing
+  ├─ calendar-event-dto.js      event model + template formatting
+  ├─ settings-tab.js            settings UI
+  └─ ui-text.js                 all user-facing strings (labels, notices, command names)
+```
 
-Если плагин недоступен в официальном каталоге Community Plugins, вы можете установить его вручную:
-1. Скачайте последнюю версию плагина из репозитория GitHub:
-    - Перейдите на страницу релизов плагина
-    - Скачайте архив `obsidian-yandex-calendar-integration.zip`
-2. Распакуйте архив в папку плагинов Obsidian:
-    - Откройте папку вашего vault Obsidian
-    - Перейдите в подпапку `.obsidian/plugins/`
-    - Создайте папку `obsidian-yandex-calendar-integration`
-    - Скопируйте все файлы из распакованного архива в эту папку
-3. Активируйте плагин:
-    - Перезапустите Obsidian
-    - Перейдите в Настройки → Community plugins
-    - Активируйте "Yandex Calendar Integration" в списке установленных плагинов
+## Prerequisites
 
-## Настройка
+- Obsidian `1.8.0` or newer with the core **Daily notes** plugin enabled and configured (folder +
+  date format).
+- A Yandex account with calendar access.
+- Internet access for the CalDAV requests.
+- Node.js `>= 22` — for building and running the test suite.
+- [`just`](https://github.com/casey/just) (command runner) — only needed for the `just` recipes in
+  `docs/build-and-install.md`; the npm scripts work without it.
 
-1. **Ввод email**:
-    - Введите email, который используется для доступа к Яндекс Календарю
-2. **Сохранение пароля приложения Яндекс**:
-    - Введите пароль приложения для Яндекс Календаря (сгенерированный в [Пароли приложений](https://id.yandex.ru/security/app-passwords))
-    - Пароль будет сохранен безопасно (с использованием встроенного безопасного хранилища Obsidian)
-3. **Event task pattern**
-    -  Введите шаблон для форматирования событий
+## Building and installing from source
 
-### Важно
-- Пароль нужно ввести только один раз при настройке
-- После сохранения пароля плагин будет автоматически использовать его для всех последующих запросов
-- Для смены пароля используйте кнопку "Clear Password" в настройках
+See [`docs/build-and-install.md`](docs/build-and-install.md) — build instructions and the
+step-by-step guide to installing the plugin into any vault.
 
-## Использование
-### Автоматическое получение событий
+## Installation
 
-1. Откройте ежедневную заметку (Daily Note)
-2. Установите курсор в место, куда хотите вставить события
-3. Выполните одно из следующих действий:
-    - Используйте горячие клавиши (назначаются в настройках Obsidian)
-    - Вызовите командную палитру (Ctrl/Cmd + P) и выполните команду: "Yandex Calendar Integration: Вставить событие из Яндекс Календаря в позицию курсора"
+From the Community plugins catalog (Settings → Community plugins → Browse → "Yandex Calendar
+Integration Remastered"), or manually: download the release archive, unzip it into
+`<vault>/.obsidian/plugins/yandex-calendar-integration-remastered/`, restart Obsidian and enable the
+plugin.
 
-### Как это работает
+## Usage
 
-- Плагин определяет дату текущей ежедневной заметки
-- Отправляет запрос к API Яндекс Календаря для получения событий этого дня
-- Форматирует события согласно заданному шаблону
-- Вставляет события в позицию курсора
+1. In Yandex Calendar, open each calendar's settings → **Export** tab and copy the **iCal** export
+   link. Then open the plugin settings, add the links with a name of your choice.
+2. Put a ```yandex-calendar block with template lines into the daily-note template file, so every
+   new daily note gets it. Every template line must contain at least one `${...}` placeholder.
+   The block's first line configures the section heading: a `#`–`######` line enables it (the
+   number of `#` is the level, the rest of the line is its text); an empty line right after it
+   renders events below the heading, delete it to render them right after it. A block without a
+   heading line produces a section without a heading:
 
-## Настройка шаблона событий
+   ````text
+   ```yandex-calendar
+   ## Yandex Calendar Events
 
-Вы можете настроить формат отображения событий используя следующие переменные:
-### Доступные поля
+   # The empty line above is emptyLineAfterHeading: true. Delete it to render events right after the heading.
+   - [ ] \[${calendar}] | ${timeStart} – ${timeEnd}: ${summary} ${url}
 
-- `${summary}` - название события
-- `${dateStart}` - полная дата начала события
-- `${dateEnd}` - полная дата окончания события
-- `${timeStart}` - время начала события
-- `${timeEnd}` - время окончания события
-- `${description}` - описание события
-- `${url}` - ссылка на событие
+   # ${summary} - event title
+   # ${calendar} - calendar name
+   # ${timeStart} - start time (HH:mm)
+   # ${timeEnd} - end time (HH:mm)
+   # ${dateStart} - full start date and time
+   # ${dateEnd} - full end date and time
+   # ${description} - event description
+   # ${url} - link to the event
+   ```
+   ````
 
-### Примеры шаблонов
+3. Run the command **"Yandex Calendar Integration Remastered: Insert event template"** from the
+   command palette (`Ctrl/Cmd+P`), or bind it to a hotkey: the plugin inserts the block shown above
+   at the cursor. Put the block into the daily-note template file, so every new daily note gets it.
 
-**Стандартный шаблон:**
+4. When a daily note opens whose block still contains only template lines and `#` comments, the
+   plugin fetches the day's events and replaces the block with a calendar section wrapped in
+   invisible `%%` region markers:
+
+   ```markdown
+   %% Yandex Calendar Integration Remastered startregion %%
+   ## Yandex Calendar Events
+
+   - [ ] \[Main] | 10:00 – 11:00: Team sync [link](https://calendar.yandex.ru/event/123)
+   %% Yandex Calendar Integration Remastered endregion %%
+   ```
+
+   If the fetch fails, an `Error: ...` line is written into the region; with no events the region
+   gets "No events for today"; if only some calendars respond, a `Warning: failed to fetch from
+   calendar: ...` line is added.
+
+5. Run **"Yandex Calendar Integration Remastered: Update events from calendar"** any time during
+   the day: the plugin re-fetches events and appends only the ones missing from the region. It
+   never rewrites or deletes lines, so events you edited or checked stay as they are. An event
+   already counts as present when a region line matches its title (case-insensitive) and contains
+   its start time; the template used to render new events is read from the yandex-calendar block
+   in the daily-note template file (falls back to the default pattern). On a successful update the
+   plugin's own service lines (`Error: ...`, `Warning: ...`, "No events for today") are removed
+   from the region. The command works only in daily notes and never touches anything outside the
+   region.
+
+The block is filled automatically when a daily note opens whose block still contains only template
+lines, the heading and `#` comments — this includes a note just created from the daily-note
+template, since Obsidian opens it right away. The fenced block is then replaced by the region, so
+the note keeps no ```yandex-calendar fence. Also set the **Link label** in the settings: `${url}`
+is rendered as an Obsidian link `[label](url)`, the default label is "link".
+
+### Event pattern
+
+The template lives in the ```yandex-calendar block itself: lines that contain `${...}` placeholders
+are template lines; lines starting with `#` are comments; all other lines are plugin-generated
+events and block the automatic fill.
+
+Placeholders:
+
+| Placeholder | Meaning |
+|---|---|
+| `${summary}` | event title |
+| `${calendar}` | calendar name |
+| `${timeStart}` | start time (HH:mm) |
+| `${timeEnd}` | end time (HH:mm) |
+| `${dateStart}` | full start date/time |
+| `${dateEnd}` | full end date/time |
+| `${description}` | description |
+| `${url}` | event link |
+
+Default template lines:
 
 ```text
 - [ ] ${timeStart} - ${timeEnd}: ${summary}
-    Описание: ${description}
-    Ссылка на событие: ${url}
-```
-Результат добавления событий в заметку с данным шаблоном:  
-![alt text](<docs/imgs/Pasted image 20251125023331.png>)
-
-**Простой шаблон:**
-
-```text
-- ${timeStart}-${timeEnd} | ${summary}
+	Description: ${description}
+	Event link: ${url}
 ```
 
-**Подробный шаблон:**
+## Testing
 
-```text
-## ${summary}
-**Время:** ${timeStart} - ${timeEnd}
-**Описание:** ${description}
-[Ссылка](${url})
+```sh
+npm test
 ```
 
-## Требования
+Runs the `node:test` suite in `tests/` — zero dependencies. The `obsidian` module and browser
+globals are stubbed in the test file, so nothing outside Node is needed. The npm script runs the
+suite in the `Europe/Moscow` timezone; the `TZ=` prefix is POSIX-only, so on Windows run it in WSL
+or set the timezone first.
 
-- Аккаунт Яндекс с доступом к Яндекс Календарю
-- Включенный плагин Daily Notes в Obsidian
-- Стабильное интернет-соединение для синхронизации с календарем
+## Known limitations
 
-## Безопасность
+- System read-only calendars (holidays, birthdays) are skipped — only user calendars are fetched.
+- Only the first ```yandex-calendar block in the note is used — keep one block per note.
+- Every template line must contain at least one `${...}` placeholder: lines without placeholders are
+  treated as generated events and block the automatic fill. Static text belongs outside the block or
+  in `#` comment lines.
+- The first non-empty line of the yandex-calendar block is treated as the section heading when it
+  matches `#`–`######` and contains no `${...}` placeholders; `#` comment lines belong after the
+  template lines.
+- During an update, events already in the note are matched by title and start time: a renamed event
+  reappears as a duplicate, and two events with the same title and start time count as one.
+- The update command reads the template from the daily-note template file; notes without it use the
+  default pattern.
+- Long iCalendar fields that span multiple folded lines (RFC 5545 line folding) are only partially
+  parsed: continuations of `DESCRIPTION` and `SUMMARY` are dropped.
+- A ```yandex-calendar block inside a larger code fence (for example, in a note documenting the
+  plugin) will be replaced by a calendar region like a regular block.
+- Recurring events (`RRULE`) in the iCal feed are not expanded: only concrete `VEVENT` entries are
+  shown.
+- Only events whose start falls inside the note's day are shown; multi-day events that started
+  earlier are skipped.
 
-- Пароли хранятся в защищенном хранилище Obsidian
-- Данные передаются через защищенное HTTPS-соединение
-- Плагин имеет доступ только к вашему календарю Яндекс
+## Security
 
-## Устранение неполадок
+- The plugin stores no passwords. The iCal export links contain a private token: anyone with the
+  link can read the calendar, and the links live in the plugin settings (`data.json`), which syncs
+  with the vault.
+- All requests go over HTTPS with Basic auth.
+- The plugin only reads user calendars via CalDAV.
 
-**События не вставляются:**
-- Проверьте подключение к интернету
-- Убедитесь, что открыта ежедневная заметка
-- Проверьте правильность email и пароля в настройках
+## Troubleshooting
 
-## Поддержка
+**Events are not inserted:**
 
-Если у вас возникли проблемы или есть предложения по улучшению плагина, создайте issue в репозитории плагина на GitHub.
+- Make sure the active file is a daily note (correct folder and date format, per Obsidian's own
+  Daily notes settings).
+- Check that the calendars are added in the settings and the iCal export links are correct.
+- Check the internet connection.
 
-## Разработчик
-👨‍💻 **Пахомов Сергей**
-- GitHub: [@CaDuCT-3aTeuHuK](https://github.com/CaDuCT-3aTeuHuK)
-- LinkedIn: [Пахомов Сергей](https://www.linkedin.com/in/%D1%81%D0%B5%D1%80%D0%B3%D0%B5%D0%B9-%D0%BF%D0%B0%D1%85%D0%BE%D0%BC%D0%BE%D0%B2-427b62217?trk=contact-info)
-- Telegram: [Чат Пахомов Сергей | java-dev/ментор](https://t.me/spakhomov_java)
+## License
 
----
-
-**Примечание:** Для работы плагина требуется аккаунт Яндекса и корректно настроенные ежедневные заметки в Obsidian.
+MIT — see `LICENSE`.

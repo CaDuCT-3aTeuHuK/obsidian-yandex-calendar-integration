@@ -1,11 +1,11 @@
 {
-	"id": "yandex-calendar-integration",
-	"name": "Yandex Calendar Integration",
-	"version": "0.0.1",
+	"id": "yandex-calendar-integration-remastered",
+	"name": "Yandex Calendar Integration Remastered",
+	"version": "1.1.0",
 	"minAppVersion": "1.8.0",
-	"description": "Plugin for integrating daily notes with Yandex Calendar.",
-	"author": "CaDuCT-3aTeuHuK",
-	"authorUrl": "https://github.com/CaDuCT-3aTeuHuK",
+	"description": "Fetches the day's events from Yandex Calendar and inserts them into a fenced code block in your daily notes.",
+	"author": "ZipS1",
+	"authorUrl": "https://github.com/ZipS1",
 	"helpUrl": "",
 	"isDesktopOnly": false
 }
